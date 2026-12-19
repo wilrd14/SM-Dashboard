@@ -1,0 +1,62 @@
+/** Spanish UI copy. All user-visible strings live here. */
+export const es = {
+  appName: 'SM-Dashboard',
+  skipToContent: 'Saltar al contenido',
+  nav: {
+    dashboard: 'Dashboard',
+    posts: 'Publicaciones',
+    accounts: 'Cuentas',
+    settings: 'Ajustes',
+    more: 'Más',
+    main: 'Navegación principal',
+    bottom: 'Navegación inferior',
+  },
+  topbar: {
+    notifications: 'Notificaciones',
+    userMenu: 'Menú de usuario',
+    openSettings: 'Ajustes',
+  },
+  platforms: {
+    instagram: 'Instagram',
+    facebook: 'Facebook',
+    x: 'X',
+    linkedin: 'LinkedIn',
+    tiktok: 'TikTok',
+    youtube: 'YouTube',
+    mock: 'Demo (mock)',
+  },
+  status: {
+    active: 'Activa',
+    syncing: 'Sincronizando…',
+    needs_reconnect: 'Requiere reconexión',
+    error: 'Error',
+  },
+  actions: {
+    cancel: 'Cancelar',
+    confirm: 'Confirmar',
+    close: 'Cerrar',
+    retry: 'Reintentar',
+  },
+  pages: {
+    dashboard: {
+      title: 'Dashboard',
+      placeholder: 'El resumen de métricas aparecerá aquí.',
+    },
+    accounts: {
+      title: 'Cuentas',
+      placeholder: 'Las cuentas conectadas aparecerán aquí.',
+    },
+    accountDetail: {
+      title: 'Detalle de cuenta',
+      placeholder: 'Las series y mejores publicaciones de esta cuenta aparecerán aquí.',
+    },
+    posts: {
+      title: 'Publicaciones',
+      placeholder: 'Las publicaciones sincronizadas aparecerán aquí.',
+    },
+    settings: {
+      title: 'Ajustes',
+      placeholder: 'El perfil, la zona horaria y el tema se configurarán aquí.',
+    },
+  },
+} as const;
