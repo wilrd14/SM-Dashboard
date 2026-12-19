@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: sm_dashboard
+          POSTGRES_PASSWORD: sm_dashboard
+          POSTGRES_DB: sm_dashboard
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sm_dashboard -d sm_dashboard"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://sm_dashboard:sm_dashboard@localhost:5432/sm_dashboard
+      DATABASE_URL_TEST: postgresql://sm_dashboard:sm_dashboard@localhost:5432/sm_dashboard_test
+      APP_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-test-better-auth-secret-32chars
+      TOKEN_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      CRON_SECRET: ci-test-cron-secret
+      ENABLE_MOCK_PROVIDER: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Create test database
+        run: |
+          node --input-type=module <<'EOF'
+          import postgres from 'postgres';
+
+          const sql = postgres(process.env.DATABASE_URL, { max: 1 });
+          const existing = await sql`
+            SELECT 1 FROM pg_database WHERE datname = 'sm_dashboard_test'
+          `;
+          if (existing.length === 0) {
+            await sql.unsafe('CREATE DATABASE sm_dashboard_test');
+          }
+          await sql.end();
+          EOF
+
+      - name: Migrate database
+        run: npm run db:migrate
+
+      - name: Unit and integration tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e -- --project=chromium
