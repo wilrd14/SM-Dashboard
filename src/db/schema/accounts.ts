@@ -48,7 +48,7 @@ export const socialAccount = pgTable(
     scopes: text('scopes')
       .array()
       .notNull()
-      .default(sql` '{}'::text[] `),
+      .default(sql`'{}'::text[]`),
     status: socialAccountStatusEnum('status').notNull().default('active'),
     lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
     lastManualSyncAt: timestamp('last_manual_sync_at', { withTimezone: true }),
