@@ -1,0 +1,29 @@
+'use client';
+
+import Link from 'next/link';
+
+import { es } from '@/shared/lib/i18n/es';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
+
+export function UserMenu() {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={es.topbar.userMenu}
+        className="inline-flex size-11 items-center justify-center rounded-avatar bg-surface-2 text-xs font-medium text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:size-9"
+      >
+        SM
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem asChild>
+          <Link href="/settings">{es.topbar.openSettings}</Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

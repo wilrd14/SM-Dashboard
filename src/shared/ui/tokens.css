@@ -1,0 +1,53 @@
+:root {
+  --color-bg: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-surface-2: #f0f0ec;
+  --color-border: #e3e3de;
+  --color-text: #17171a;
+  --color-text-muted: #5c5c66;
+  --color-primary: #2f4bd8;
+  --color-primary-fg: #ffffff;
+  --color-success: #13795b;
+  --color-warning: #a15c00;
+  --color-danger: #c62828;
+  --color-focus: #2f4bd8;
+  --color-chart-muted: #c9c9c2;
+  --platform-instagram: #e1306c;
+  --platform-facebook: #1877f2;
+  --platform-x: #17171a;
+  --platform-linkedin: #0a66c2;
+  --platform-tiktok: #00a3a0;
+  --platform-youtube: #e00025;
+  --platform-mock: #8a8a94;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-avatar: 999px;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+.dark {
+  --color-bg: #0f1012;
+  --color-surface: #17181b;
+  --color-surface-2: #1f2024;
+  --color-border: #2c2d33;
+  --color-text: #ededef;
+  --color-text-muted: #a0a0ab;
+  --color-primary: #8fa2ff;
+  --color-primary-fg: #0f1012;
+  --color-success: #4cc79a;
+  --color-warning: #f2b04c;
+  --color-danger: #ff7a7a;
+  --color-focus: #8fa2ff;
+  --color-chart-muted: #3a3b42;
+  --platform-instagram: #e1306c;
+  --platform-facebook: #1877f2;
+  --platform-x: #ededef;
+  --platform-linkedin: #0a66c2;
+  --platform-tiktok: #00a3a0;
+  --platform-youtube: #e00025;
+  --platform-mock: #8a8a94;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-avatar: 999px;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.12);
+}
