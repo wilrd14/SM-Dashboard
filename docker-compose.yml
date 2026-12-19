@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: sm_dashboard
+      POSTGRES_PASSWORD: sm_dashboard
+      POSTGRES_DB: sm_dashboard
+    volumes:
+      - sm_dashboard_pg_data:/var/lib/postgresql/data
+    configs:
+      - source: db_init
+        target: /docker-entrypoint-initdb.d/01-create-test-db.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sm_dashboard -d sm_dashboard']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+configs:
+  db_init:
+    content: |
+      CREATE DATABASE sm_dashboard_test;
+
+volumes:
+  sm_dashboard_pg_data:
