@@ -63,6 +63,9 @@ jobs:
       - name: Migrate database
         run: npm run db:migrate
 
+      - name: Migrate test database
+        run: DATABASE_URL="$DATABASE_URL_TEST" npm run db:migrate
+
       - name: Unit and integration tests
         run: npm test
 
