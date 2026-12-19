@@ -1,0 +1,94 @@
+export type Platform = 'instagram' | 'facebook' | 'x' | 'linkedin' | 'tiktok' | 'youtube' | 'mock';
+
+export interface ProviderCapabilities {
+  metrics: {
+    followers: boolean;
+    impressions: boolean;
+    reach: boolean;
+    engagements: boolean;
+    profileViews: boolean;
+  };
+}
+
+export interface TokenSet {
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt?: Date;
+  scopes: string[];
+}
+
+export interface ExternalProfile {
+  externalId: string;
+  handle: string;
+  displayName: string;
+  avatarUrl?: string;
+  profileUrl: string;
+}
+
+export interface DailyAccountMetrics {
+  date: string;
+  followers?: number;
+  impressions?: number;
+  reach?: number;
+  engagements?: number;
+  profileViews?: number;
+}
+
+export interface ExternalPostData {
+  externalId: string;
+  publishedAt: Date;
+  caption?: string;
+  permalink: string;
+  mediaType: 'text' | 'image' | 'video' | 'carousel';
+  thumbnailUrl?: string;
+  metrics: {
+    impressions?: number;
+    reach?: number;
+    likes?: number;
+    comments?: number;
+    shares?: number;
+    saves?: number;
+    views?: number;
+  };
+}
+
+export interface SocialProvider {
+  platform: Platform;
+  capabilities: ProviderCapabilities;
+  isConfigured(): boolean;
+  getAuthorizationUrl(p: { state: string; redirectUri: string; codeVerifier: string }): string;
+  exchangeCode(p: {
+    code: string;
+    redirectUri: string;
+    codeVerifier: string;
+  }): Promise<{ tokens: TokenSet; profile: ExternalProfile }>;
+  refreshTokens(tokens: TokenSet): Promise<TokenSet>;
+  fetchDailyMetrics(
+    tokens: TokenSet,
+    externalId: string,
+    from: string,
+    to: string,
+  ): Promise<DailyAccountMetrics[]>;
+  fetchRecentPosts(tokens: TokenSet, externalId: string, since: Date): Promise<ExternalPostData[]>;
+}
+
+export type ProviderErrorKind = 'auth' | 'temporary' | 'permanent' | 'rate_limited';
+
+/** Error thrown by provider adapters. Services map `kind` to an application ErrorCode. */
+export class ProviderError extends Error {
+  readonly kind: ProviderErrorKind;
+  readonly retryAfterSeconds?: number;
+  readonly status?: number;
+
+  constructor(
+    kind: ProviderErrorKind,
+    message: string,
+    options?: { retryAfterSeconds?: number; status?: number; cause?: unknown },
+  ) {
+    super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
+    this.name = 'ProviderError';
+    this.kind = kind;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
+    this.status = options?.status;
+  }
+}

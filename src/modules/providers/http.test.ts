@@ -1,0 +1,95 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { parseRetryAfter, providerFetch } from './http';
+import { ProviderError } from './types';
+
+function jsonResponse(status: number, body = 'error', headers?: HeadersInit): Response {
+  return new Response(body, { status, headers });
+}
+
+describe('providerFetch', () => {
+  it('returns a successful response', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, 'ok'));
+    const response = await providerFetch('https://example.com', {}, { fetchImpl });
+    expect(await response.text()).toBe('ok');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries 429 and honors Retry-After', async () => {
+    const sleeps: number[] = [];
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(429, 'slow', { 'retry-after': '2' }))
+      .mockResolvedValueOnce(jsonResponse(200, 'ok'));
+
+    const response = await providerFetch(
+      'https://example.com',
+      {},
+      {
+        fetchImpl,
+        sleep: async (ms) => {
+          sleeps.push(ms);
+        },
+      },
+    );
+
+    expect(await response.text()).toBe('ok');
+    expect(sleeps).toEqual([2000]);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries 503 up to 3 attempts and then throws temporary', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(503, 'unavailable'));
+    const sleep = vi.fn(async () => undefined);
+
+    await expect(
+      providerFetch('https://example.com', {}, { fetchImpl, sleep }),
+    ).rejects.toMatchObject({ kind: 'temporary', status: 503 });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
+  });
+
+  it('maps 401 to kind auth without retrying', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(401, 'nope'));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      name: 'ProviderError',
+      kind: 'auth',
+      status: 401,
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps a timeout to kind temporary', async () => {
+    const fetchImpl = vi.fn((_input: string | URL | Request, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const error = new Error('aborted');
+          error.name = 'AbortError';
+          reject(error);
+        });
+      });
+    });
+
+    await expect(
+      providerFetch('https://example.com', {}, { fetchImpl, timeoutMs: 5, sleep: async () => undefined }),
+    ).rejects.toBeInstanceOf(ProviderError);
+
+    try {
+      await providerFetch(
+        'https://example.com',
+        {},
+        { fetchImpl, timeoutMs: 5, sleep: async () => undefined },
+      );
+    } catch (error) {
+      expect(error).toMatchObject({ kind: 'temporary', message: 'Provider request timed out' });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(6);
+  });
+
+  it('parses Retry-After dates', () => {
+    const now = Date.parse('2026-01-01T00:00:00Z');
+    expect(parseRetryAfter('Wed, 01 Jan 2026 00:00:05 GMT', now)).toBe(5);
+    expect(parseRetryAfter(null)).toBeUndefined();
+    expect(parseRetryAfter('nope')).toBeUndefined();
+  });
+});
