@@ -34,7 +34,9 @@ const data: PublishedPostsData = {
 
 describe('PublishedPostsTable', () => {
   it('renders post metrics, link, filters and accessible sort state', () => {
-    const html = renderToStaticMarkup(<PublishedPostsTable data={data} accounts={[]} />);
+    const html = renderToStaticMarkup(
+      <PublishedPostsTable data={data} accounts={[]} timeZone="UTC" />,
+    );
     expect(html).toContain('Una publicación de prueba');
     expect(html).toContain('1200');
     expect(html).toContain('8 %');
@@ -58,6 +60,7 @@ describe('PublishedPostsTable', () => {
           accountId: null,
         }}
         accounts={[]}
+        timeZone="UTC"
       />,
     );
     expect(html).toContain('Aún no hay publicaciones sincronizadas');
@@ -77,6 +80,7 @@ describe('PublishedPostsTable', () => {
           accountId: 'account-1',
         }}
         accounts={[]}
+        timeZone="UTC"
       />,
     );
     expect(html).toContain('<form');
@@ -90,7 +94,10 @@ describe('PublishedPostsTable', () => {
       <PublishedPostsTable
         data={{
           ...data,
-          items: [{ ...data.items[0]!, publishedAt: new Date('2026-12-19T01:00:00Z') }],
+          items: data.items.map((item) => ({
+            ...item,
+            publishedAt: new Date('2026-12-19T01:00:00Z'),
+          })),
         }}
         accounts={[]}
         timeZone="America/Los_Angeles"
