@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 
+import { SignOutMenuItem } from '@/modules/auth/components/sign-out-menu-item';
 import { es } from '@/shared/lib/i18n/es';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 
@@ -23,6 +25,8 @@ export function UserMenu() {
         <DropdownMenuItem asChild>
           <Link href="/settings">{es.topbar.openSettings}</Link>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <SignOutMenuItem />
       </DropdownMenuContent>
     </DropdownMenu>
   );
