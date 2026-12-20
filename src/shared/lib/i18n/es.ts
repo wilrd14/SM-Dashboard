@@ -64,7 +64,12 @@ export const es = {
     posts: {
       title: 'Publicaciones',
       description: 'Publicaciones sincronizadas con sus métricas de rendimiento.',
-      empty: 'Aún no hay publicaciones sincronizadas. Aparecerán aquí tras la próxima sincronización.',
+      empty:
+        'Aún no hay publicaciones sincronizadas. Aparecerán aquí tras la próxima sincronización.',
+      filteredEmpty: 'Ninguna publicación coincide con estos filtros.',
+      filteredEmptyDescription:
+        'Prueba con otros filtros o quítalos para ver todas las publicaciones.',
+      clearFilters: 'Quitar filtros',
       filterPlatform: 'Red',
       allPlatforms: 'Todas las redes',
       filterAccount: 'Cuenta',

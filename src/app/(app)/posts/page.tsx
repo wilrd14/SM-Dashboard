@@ -13,11 +13,17 @@ export default async function PostsPage({ searchParams }: { searchParams: Search
     getDashboard(session.user.id, {}),
   ]);
   if (!posts.ok || !dashboard.ok) throw new Error('Unable to load published posts');
-  return <section className="flex min-w-0 flex-col gap-5">
-    <header className="flex flex-col gap-1">
-      <h1 className="text-2xl font-medium leading-8 text-text">{es.pages.posts.title}</h1>
-      <p className="text-sm leading-5 text-text-muted">{es.pages.posts.description}</p>
-    </header>
-    <PublishedPostsTable data={posts.data} accounts={dashboard.data.accounts} />
-  </section>;
+  return (
+    <section className="flex min-w-0 flex-col gap-5">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-medium leading-8 text-text">{es.pages.posts.title}</h1>
+        <p className="text-sm leading-5 text-text-muted">{es.pages.posts.description}</p>
+      </header>
+      <PublishedPostsTable
+        data={posts.data}
+        accounts={dashboard.data.accounts}
+        timeZone={session.user.timezone}
+      />
+    </section>
+  );
 }
