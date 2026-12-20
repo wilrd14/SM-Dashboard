@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import {
   cssImageUrl,
+  formatRelativeTime,
   initialsOf,
   safeExternalUrl,
 } from '@/modules/metrics/components/account-detail-data';
@@ -10,7 +11,6 @@ import type { AccountSummaryWithRate } from '@/modules/metrics/types';
 import { es } from '@/shared/lib/i18n/es';
 import { PlatformIcon } from '@/shared/ui/platform-icon';
 import { StatusBadge, type AccountStatus } from '@/shared/ui/status-badge';
-import { formatRelative } from '@/shared/ui/sync-status/sync-status';
 
 type AccountDetailHeaderProps = {
   account: AccountSummaryWithRate;
@@ -53,7 +53,7 @@ export function AccountDetailHeader({ account, now, timeZone }: AccountDetailHea
   const profileUrl = safeExternalUrl(account.profileUrl);
   const handle = account.handle.startsWith('@') ? account.handle : `@${account.handle}`;
   const synced = account.lastSyncedAt
-    ? formatRelative(account.lastSyncedAt, now)
+    ? formatRelativeTime(account.lastSyncedAt, now)
     : es.syncStatus.never;
   const exactSync = account.lastSyncedAt
     ? new Intl.DateTimeFormat('es-ES', {

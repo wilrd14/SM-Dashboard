@@ -26,7 +26,7 @@ export function AccountDetailRangePicker({
           href={accountDetailHref(accountId, option)}
           aria-current={option === range ? 'true' : undefined}
           className={cn(
-            'inline-flex min-h-10 items-center rounded-control px-3 text-xs leading-4 font-medium whitespace-nowrap text-text-muted hover:text-text md:min-h-7',
+            'inline-flex min-h-11 items-center rounded-control px-3 text-xs leading-4 font-medium whitespace-nowrap text-text-muted hover:text-text md:min-h-7',
             option === range && 'bg-surface-2 text-text',
           )}
         >

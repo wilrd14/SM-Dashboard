@@ -107,7 +107,7 @@ export function AccountDetailTopPosts({ posts, platform, timeZone }: AccountDeta
         <p className="text-sm leading-5 text-text-muted">{copy.topPostsHint}</p>
       </div>
       {posts.length === 0 ? (
-        <EmptyState icon={Newspaper} title={copy.topPosts} description={copy.noPosts} />
+        <EmptyState icon={Newspaper} title={copy.noPostsTitle} description={copy.noPosts} />
       ) : (
         <ol className="flex flex-col gap-3">
           {posts.slice(0, 5).map((post) => (

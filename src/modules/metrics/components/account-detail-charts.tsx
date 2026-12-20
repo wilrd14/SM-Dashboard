@@ -97,7 +97,7 @@ export function AccountDetailCharts({ series, platform, period }: AccountDetailC
         series={[metricSeries('followers')]}
         initialHighlight="followers"
       />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         <AccountChart
           title={copy.reachChart}
           summary={copy.reachSummary(

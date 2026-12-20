@@ -150,6 +150,7 @@ export const es = {
       viewOn: (platform: string) => `Ver en ${platform}`,
       noCaption: 'Sin texto',
       thumbnail: 'Miniatura de la publicación',
+      noPostsTitle: 'Sin publicaciones en este periodo',
       noPosts: 'No hay publicaciones en este periodo. Prueba con un rango más amplio.',
       notFoundTitle: 'No encontramos esta cuenta',
       notFoundDescription:
