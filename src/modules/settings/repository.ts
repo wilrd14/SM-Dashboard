@@ -37,9 +37,3 @@ export async function updateUserPreferences(
     });
   return row;
 }
-
-/** Deletes the user. Foreign keys cascade to sessions, accounts and domain rows. */
-export async function deleteUserById(userId: string): Promise<boolean> {
-  const deleted = await db.delete(user).where(eq(user.id, userId)).returning({ id: user.id });
-  return deleted.length > 0;
-}
