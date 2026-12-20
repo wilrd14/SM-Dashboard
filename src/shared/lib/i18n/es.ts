@@ -98,7 +98,6 @@ export const es = {
       allPlatforms: 'Todas las redes',
       somePlatforms: (count: number) => (count === 1 ? '1 red' : `${count} redes`),
       exportCsv: 'Exportar CSV',
-      exportCsvSoon: 'Disponible pronto',
       comparison: (days: number) => `vs los ${days} días anteriores`,
       chartTitle: (metric: string) => `${metric} por día`,
       chartSummary: (metric: string, period: string, total: string, trend: string) =>
@@ -109,7 +108,6 @@ export const es = {
         account: 'Cuenta',
         platform: 'Red',
         followers: 'Seguidores',
-        change: 'Variación',
         engagements: 'Interacciones',
         rate: 'Tasa',
       },
