@@ -1,29 +1,43 @@
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
+import { getEnv } from '@/shared/config/env';
 import { appError } from '@/shared/lib/errors';
+import { logger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
 
-import { auth, type AuthSession } from './auth';
+import { checkAccessRequest } from './access-gate';
+import type { FetchCerts } from './cloudflare-access';
+import { resolveAuthConfig, type AuthConfig } from './config';
+import { ensureOwnerUser, type OwnerUser } from './repository';
 
-export async function getSession(): Promise<AuthSession | null> {
-  return auth.api.getSession({ headers: await headers() });
+export type AuthSession = { user: OwnerUser };
+
+/** Resolves the owner from the request, or null when it did not come through Access as the owner. */
+export async function resolveSession(
+  requestHeaders: Headers,
+  config: AuthConfig,
+  fetchCerts?: FetchCerts,
+): Promise<AuthSession | null> {
+  const access = await checkAccessRequest(requestHeaders, config, fetchCerts);
+  if (!access.ok) {
+    logger.warn('Request rejected by the Access check', { reason: access.error.message });
+    return null;
+  }
+  return { user: await ensureOwnerUser(access.data.email) };
 }
 
-function loginPath(next?: string): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//')) {
-    return '/login';
-  }
-  return `/login?next=${encodeURIComponent(next)}`;
+/** Returns the signed-in owner, or null when the request did not pass Cloudflare Access. */
+export async function getSession(): Promise<AuthSession | null> {
+  return resolveSession(await headers(), resolveAuthConfig(getEnv()));
 }
 
 /**
- * Requires a signed-in user.
- * Pages redirect to `/login?next=`. Server actions get `UNAUTHORIZED`.
+ * Requires the owner. Server actions get `UNAUTHORIZED`. Pages answer 404: behind Access a page
+ * request without a valid token never got through Cloudflare, so it learns nothing.
  */
 export async function requireUser(options?: {
   mode?: 'page' | 'action';
-  next?: string;
 }): Promise<Result<AuthSession>> {
   const session = await getSession();
   if (session) {
@@ -32,5 +46,5 @@ export async function requireUser(options?: {
   if (options?.mode === 'action') {
     return err(appError('UNAUTHORIZED', 'Authentication required'));
   }
-  redirect(loginPath(options?.next));
+  notFound();
 }

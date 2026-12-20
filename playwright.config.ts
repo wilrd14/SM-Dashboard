@@ -60,5 +60,7 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // The e2e server skips Cloudflare Access; local mode is refused in production builds.
+    env: { AUTH_MODE: 'local' },
   },
 });

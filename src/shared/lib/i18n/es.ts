@@ -16,39 +16,12 @@ export const es = {
     userMenu: 'Menú de usuario',
     openSettings: 'Ajustes',
     signOut: 'Cerrar sesión',
-    signOutError: 'No pudimos cerrar la sesión. Inténtalo de nuevo.',
   },
   auth: {
-    login: {
-      metaTitle: 'Iniciar sesión · SM-Dashboard',
-      title: 'Iniciar sesión',
-      submit: 'Iniciar sesión',
-      noAccount: '¿Aún no tienes cuenta?',
-      toRegister: 'Crear cuenta',
-      sessionExpired: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
-    },
-    register: {
-      metaTitle: 'Crear cuenta · SM-Dashboard',
-      title: 'Crear cuenta',
-      submit: 'Crear cuenta',
-      hasAccount: '¿Ya tienes cuenta?',
-      toLogin: 'Iniciar sesión',
-    },
-    fields: {
-      email: 'Email',
-      password: 'Contraseña',
-      passwordHint: 'Mínimo 10 caracteres',
-    },
-    errors: {
-      emailRequired: 'Escribe tu email.',
-      emailInvalid: 'Escribe un email válido, por ejemplo nombre@dominio.com.',
-      passwordRequired: 'Escribe tu contraseña.',
-      passwordTooShort: 'La contraseña debe tener al menos 10 caracteres.',
-      summary: 'Revisa los campos marcados.',
-      emailTaken: 'Ese email ya tiene cuenta',
-      invalidCredentials: 'Email o contraseña incorrectos.',
-      server: 'No pudimos conectar con el servidor. Inténtalo de nuevo en unos minutos.',
-    },
+    unauthorized:
+      'No tienes acceso a SM-Dashboard. Entra desde el enlace protegido por Cloudflare Access.',
+    misconfigured:
+      'SM-Dashboard no está bien configurado. Revisa las variables de Cloudflare Access.',
   },
   platforms: {
     instagram: 'Instagram',
