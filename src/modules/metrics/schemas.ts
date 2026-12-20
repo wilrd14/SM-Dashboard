@@ -102,3 +102,6 @@ export function parsePostsParams(input: unknown): PostsParams {
     page: pageSchema.parse(params.page),
   };
 }
+
+/** Input of the `syncAccountNow` action. */
+export const syncAccountNowSchema = z.object({ accountId: accountIdSchema });

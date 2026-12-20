@@ -1,0 +1,218 @@
+import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+
+import { db } from '@/db/client';
+import {
+  accountMetricDaily,
+  externalPost,
+  postMetricSnapshot,
+  socialAccount,
+  syncRun,
+} from '@/db/schema';
+import type { DailyAccountMetrics, ExternalPostData, Platform } from '@/modules/providers/types';
+
+export type SyncTrigger = 'cron' | 'manual' | 'connect';
+
+/** What a sync needs to know about an account. Token columns are read by `accounts` only. */
+export type SyncTarget = {
+  id: string;
+  userId: string;
+  platform: Platform;
+  externalId: string;
+  handle: string;
+  lastSyncedAt: Date | null;
+};
+
+export type PostToStore = ExternalPostData & { engagements: number | null };
+
+export async function findSyncTarget(accountId: string): Promise<SyncTarget | undefined> {
+  const [row] = await db
+    .select({
+      id: socialAccount.id,
+      userId: socialAccount.userId,
+      platform: socialAccount.platform,
+      externalId: socialAccount.externalId,
+      handle: socialAccount.handle,
+      lastSyncedAt: socialAccount.lastSyncedAt,
+    })
+    .from(socialAccount)
+    .where(eq(socialAccount.id, accountId));
+  return row;
+}
+
+/** Active accounts never synced or synced before `before`, oldest first. */
+export async function listAccountsDueForSync(before: Date, limit: number): Promise<string[]> {
+  const rows = await db
+    .select({ id: socialAccount.id })
+    .from(socialAccount)
+    .where(
+      and(
+        eq(socialAccount.status, 'active'),
+        or(isNull(socialAccount.lastSyncedAt), lt(socialAccount.lastSyncedAt, before)),
+      ),
+    )
+    .orderBy(sql`${socialAccount.lastSyncedAt} asc nulls first`, asc(socialAccount.id))
+    .limit(limit);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Atomically records a manual sync request when the last one is older than `notAfter`.
+ * Two requests racing for the same account cannot both pass.
+ */
+export async function claimManualSync(
+  userId: string,
+  accountId: string,
+  now: Date,
+  notAfter: Date,
+): Promise<'claimed' | 'rate_limited' | 'not_found'> {
+  const owned = and(eq(socialAccount.id, accountId), eq(socialAccount.userId, userId));
+  const claimed = await db
+    .update(socialAccount)
+    .set({ lastManualSyncAt: now })
+    .where(
+      and(
+        owned,
+        or(isNull(socialAccount.lastManualSyncAt), lt(socialAccount.lastManualSyncAt, notAfter)),
+      ),
+    )
+    .returning({ id: socialAccount.id });
+  if (claimed.length > 0) {
+    return 'claimed';
+  }
+  const [exists] = await db.select({ id: socialAccount.id }).from(socialAccount).where(owned);
+  return exists ? 'rate_limited' : 'not_found';
+}
+
+export async function startSyncRun(accountId: string, trigger: SyncTrigger): Promise<string> {
+  const [row] = await db
+    .insert(syncRun)
+    .values({ socialAccountId: accountId, trigger, status: 'running' })
+    .returning({ id: syncRun.id });
+  if (!row) {
+    throw new Error('Sync run insert returned no row');
+  }
+  return row.id;
+}
+
+export async function finishSyncRun(
+  runId: string,
+  outcome: { status: 'success' } | { status: 'error'; errorCode: string; errorMessage: string },
+): Promise<void> {
+  const now = new Date();
+  await db
+    .update(syncRun)
+    .set({
+      status: outcome.status,
+      errorCode: outcome.status === 'error' ? outcome.errorCode : null,
+      errorMessage: outcome.status === 'error' ? outcome.errorMessage : null,
+      finishedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(syncRun.id, runId));
+}
+
+/** Upserts by `(account, date)`: running twice never duplicates a day. */
+export async function upsertDailyMetrics(
+  accountId: string,
+  rows: DailyAccountMetrics[],
+): Promise<void> {
+  if (rows.length === 0) {
+    return;
+  }
+  await db
+    .insert(accountMetricDaily)
+    .values(
+      rows.map((row) => ({
+        socialAccountId: accountId,
+        date: row.date,
+        followers: row.followers ?? null,
+        impressions: row.impressions ?? null,
+        reach: row.reach ?? null,
+        engagements: row.engagements ?? null,
+        profileViews: row.profileViews ?? null,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [accountMetricDaily.socialAccountId, accountMetricDaily.date],
+      set: {
+        followers: sql`excluded.followers`,
+        impressions: sql`excluded.impressions`,
+        reach: sql`excluded.reach`,
+        engagements: sql`excluded.engagements`,
+        profileViews: sql`excluded.profile_views`,
+        updatedAt: new Date(),
+      },
+    });
+}
+
+/**
+ * Upserts posts by `(account, external_id)` and adds one metrics snapshot per post at
+ * `capturedAt` (snapshots are a history, so each run adds one).
+ */
+export async function upsertPostsWithSnapshots(
+  accountId: string,
+  posts: PostToStore[],
+  capturedAt: Date,
+): Promise<void> {
+  if (posts.length === 0) {
+    return;
+  }
+  await db.transaction(async (tx) => {
+    const stored = await tx
+      .insert(externalPost)
+      .values(
+        posts.map((post) => ({
+          socialAccountId: accountId,
+          externalId: post.externalId,
+          publishedAt: post.publishedAt,
+          caption: post.caption ?? null,
+          permalink: post.permalink,
+          mediaType: post.mediaType,
+          thumbnailUrl: post.thumbnailUrl ?? null,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [externalPost.socialAccountId, externalPost.externalId],
+        set: {
+          publishedAt: sql`excluded.published_at`,
+          caption: sql`excluded.caption`,
+          permalink: sql`excluded.permalink`,
+          mediaType: sql`excluded.media_type`,
+          thumbnailUrl: sql`excluded.thumbnail_url`,
+          updatedAt: capturedAt,
+        },
+      })
+      .returning({ id: externalPost.id, externalId: externalPost.externalId });
+    const ids = new Map(stored.map((row) => [row.externalId, row.id]));
+    await tx.insert(postMetricSnapshot).values(
+      posts.flatMap((post) => {
+        const externalPostId = ids.get(post.externalId);
+        if (!externalPostId) {
+          return [];
+        }
+        const { metrics } = post;
+        return [
+          {
+            externalPostId,
+            capturedAt,
+            impressions: metrics.impressions ?? null,
+            reach: metrics.reach ?? null,
+            likes: metrics.likes ?? null,
+            comments: metrics.comments ?? null,
+            shares: metrics.shares ?? null,
+            saves: metrics.saves ?? null,
+            views: metrics.views ?? null,
+            engagements: post.engagements,
+          },
+        ];
+      }),
+    );
+  });
+}
+
+export async function markSynced(accountId: string, at: Date): Promise<void> {
+  await db
+    .update(socialAccount)
+    .set({ lastSyncedAt: at, updatedAt: at })
+    .where(eq(socialAccount.id, accountId));
+}
