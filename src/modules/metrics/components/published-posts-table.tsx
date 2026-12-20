@@ -1,0 +1,88 @@
+import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import Link from 'next/link';
+
+import type { AccountSummaryWithRate, PublishedPostsData } from '@/modules/metrics/types';
+import { es } from '@/shared/lib/i18n/es';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { PlatformIcon } from '@/shared/ui/platform-icon';
+
+type Props = { data: PublishedPostsData; accounts: AccountSummaryWithRate[] };
+
+function postsUrl(data: PublishedPostsData, changes: Partial<{ page: number; sort: 'date' | 'rate'; dir: 'asc' | 'desc'; platforms: string; accountId: string }>) {
+  const params = new URLSearchParams();
+  const platforms = changes.platforms ?? data.platforms.join(',');
+  const accountId = changes.accountId ?? data.accountId ?? '';
+  if (platforms) params.set('platforms', platforms);
+  if (accountId) params.set('accountId', accountId);
+  params.set('sort', changes.sort ?? data.sort.by);
+  params.set('dir', changes.dir ?? data.sort.direction);
+  params.set('page', String(changes.page ?? data.page));
+  return `/posts?${params.toString()}`;
+}
+
+function SortLink({ label, by, data }: { label: string; by: 'date' | 'rate'; data: PublishedPostsData }) {
+  const active = data.sort.by === by;
+  const direction = active && data.sort.direction === 'desc' ? 'asc' : 'desc';
+  const Icon = active ? (data.sort.direction === 'desc' ? ArrowDown : ArrowUp) : ArrowUpDown;
+  const ariaSort = active ? (data.sort.direction === 'desc' ? 'descending' : 'ascending') : 'none';
+  return <th scope="col" aria-sort={ariaSort} className="px-4 py-3 text-left font-medium">
+    <Link className="inline-flex min-h-11 items-center gap-1 rounded-control focus-visible:outline-2 focus-visible:outline-focus" href={postsUrl(data, { sort: by, dir: direction, page: 1 })}>
+      {label}<Icon aria-hidden className="size-[18px]" strokeWidth={1.5} />
+    </Link>
+  </th>;
+}
+
+export function PublishedPostsTable({ data, accounts }: Props) {
+  const post = es.pages.posts;
+  if (data.items.length === 0) return <EmptyState icon={ArrowUpDown} title={post.title} description={post.empty} />;
+  const formatNumber = (value: number | null) => value === null ? post.unavailable : new Intl.NumberFormat('es-ES').format(value);
+  const formatRate = (value: number | null) => value === null ? post.unavailable : `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(value * 100)} %`;
+  return <div className="flex flex-col gap-4">
+    <form action="/posts" method="get" className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4 sm:flex-row sm:items-end">
+      <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm text-text">
+        {post.filterPlatform}
+        <select name="platforms" defaultValue={data.platforms.join(',')} className="h-11 rounded-control border border-border bg-bg px-3 focus-visible:outline-2 focus-visible:outline-focus">
+          <option value="">{post.allPlatforms}</option>
+          {Object.entries(es.platforms).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm text-text">
+        {post.filterAccount}
+        <select name="accountId" defaultValue={data.accountId ?? ''} className="h-11 rounded-control border border-border bg-bg px-3 focus-visible:outline-2 focus-visible:outline-focus">
+          <option value="">{post.allAccounts}</option>
+          {accounts.map((account) => <option key={account.accountId} value={account.accountId}>{es.platforms[account.platform]} · {account.handle}</option>)}
+        </select>
+      </label>
+      <input type="hidden" name="sort" value={data.sort.by} />
+      <input type="hidden" name="dir" value={data.sort.direction} />
+      <button className="h-11 rounded-control bg-primary px-4 text-sm font-medium text-primary-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" type="submit">{post.applyFilters}</button>
+    </form>
+    <div className="overflow-x-auto rounded-card border border-border bg-surface" tabIndex={0} aria-label={post.title}>
+      <table className="w-full min-w-[820px] border-collapse text-sm text-text">
+        <thead className="border-b border-border bg-surface-2"><tr>
+          <SortLink label={post.date} by="date" data={data} />
+          <th scope="col" className="px-4 py-3 text-left font-medium">{post.account}</th>
+          <th scope="col" className="px-4 py-3 text-left font-medium">{post.excerpt}</th>
+          <th scope="col" className="px-4 py-3 text-right font-medium">{post.impressions}</th>
+          <th scope="col" className="px-4 py-3 text-right font-medium">{post.engagements}</th>
+          <SortLink label={post.rate} by="rate" data={data} />
+        </tr></thead>
+        <tbody className="divide-y divide-border">{data.items.map((item) => <tr key={item.postId} className="hover:bg-surface-2">
+          <td className="whitespace-nowrap px-4 py-4"><Link className="rounded-control focus-visible:outline-2 focus-visible:outline-focus" aria-label={post.publishedAt(new Intl.DateTimeFormat('es-ES').format(item.publishedAt))} href={item.permalink} target="_blank" rel="noreferrer">{new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }).format(item.publishedAt)}</Link></td>
+          <td className="px-4 py-4"><span className="inline-flex items-center gap-2"><PlatformIcon platform={item.platform} />{item.handle}</span></td>
+          <td className="max-w-[280px] truncate px-4 py-4" title={item.caption ?? post.noCaption}>{item.caption ?? post.noCaption}</td>
+          <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">{formatNumber(item.impressions)}</td>
+          <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">{formatNumber(item.engagements)}</td>
+          <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">{formatRate(item.engagementRate)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <nav aria-label={post.title} className="flex items-center justify-between gap-3">
+      <span className="text-sm text-text-muted">{post.page(data.page, data.pageCount)}</span>
+      <div className="flex gap-2">
+        <Link aria-label={post.previous} aria-disabled={data.page <= 1} className="inline-flex size-11 items-center justify-center rounded-control border border-border focus-visible:outline-2 focus-visible:outline-focus aria-disabled:pointer-events-none aria-disabled:opacity-40" href={postsUrl(data, { page: Math.max(1, data.page - 1) })}><ChevronLeft aria-hidden className="size-[18px]" strokeWidth={1.5} /></Link>
+        <Link aria-label={post.next} aria-disabled={data.page >= data.pageCount} className="inline-flex size-11 items-center justify-center rounded-control border border-border focus-visible:outline-2 focus-visible:outline-focus aria-disabled:pointer-events-none aria-disabled:opacity-40" href={postsUrl(data, { page: Math.min(data.pageCount, data.page + 1) })}><ChevronRight aria-hidden className="size-[18px]" strokeWidth={1.5} /></Link>
+      </div>
+    </nav>
+  </div>;
+}
