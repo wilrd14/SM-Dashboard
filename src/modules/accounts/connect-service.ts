@@ -1,3 +1,4 @@
+import { syncAccount } from '@/modules/metrics/sync-service';
 import { getProvider } from '@/modules/providers/registry';
 import type {
   ExternalProfile,
@@ -124,6 +125,18 @@ async function saveAccount(
   return { ok: true, data: { accountId: account.id } };
 }
 
+// A failed first sync is already recorded in its sync_run; the account stays connected.
+async function firstSync(accountId: string): Promise<void> {
+  try {
+    await syncAccount(accountId, 'connect');
+  } catch (error) {
+    logger.error('First sync after connecting crashed', {
+      accountId,
+      reason: (error as Error).message,
+    });
+  }
+}
+
 /**
  * Finishes the OAuth flow: checks `state` against the cookie, exchanges the code and creates
  * or updates the account with encrypted tokens. Nothing is written when any check fails.
@@ -161,6 +174,7 @@ export async function completeConnect(input: {
       userId: input.userId,
       accountId: saved.data.accountId,
     });
+    await firstSync(saved.data.accountId);
   }
   return saved;
 }

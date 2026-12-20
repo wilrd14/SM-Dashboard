@@ -41,6 +41,8 @@ export const es = {
   notifications: {
     accountNeedsReauth: (handle: string, platform: string) =>
       `La cuenta ${handle} de ${platform} requiere reconexión.`,
+    syncFailed: (handle: string, platform: string) =>
+      `No se pudieron sincronizar las métricas de ${handle} (${platform}).`,
   },
   actions: {
     cancel: 'Cancelar',

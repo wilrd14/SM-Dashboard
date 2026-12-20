@@ -1,0 +1,224 @@
+import { getValidTokens, markNeedsReauth, providerErrorCode } from '@/modules/accounts/service';
+import { notify } from '@/modules/notifications/service';
+import { getProvider } from '@/modules/providers/registry';
+import { ProviderError, type ExternalPostData } from '@/modules/providers/types';
+import { appError, type ErrorCode } from '@/shared/lib/errors';
+import { es } from '@/shared/lib/i18n/es';
+import { logger } from '@/shared/lib/logger';
+import { err, ok, type Result } from '@/shared/lib/result';
+
+import {
+  claimManualSync,
+  findSyncTarget,
+  finishSyncRun,
+  listAccountsDueForSync,
+  markSynced,
+  startSyncRun,
+  upsertDailyMetrics,
+  upsertPostsWithSnapshots,
+  type SyncTarget,
+  type SyncTrigger,
+} from './write-repository';
+
+const DAY_MS = 86_400_000;
+/** Accounts synced less than 6 h ago are skipped by the cron (RF-04). */
+export const CRON_INTERVAL_MS = 6 * 3_600_000;
+/** At most 25 accounts per cron run, so a run fits in the function time limit. */
+export const CRON_BATCH_SIZE = 25;
+/** "Sincronizar ahora" can run once every 5 minutes per account. */
+export const MANUAL_SYNC_INTERVAL_MS = 5 * 60_000;
+
+/** Days of daily metrics and posts fetched: 90 on the first sync, then 7 and 30. */
+const FIRST_SYNC_DAYS = 90;
+const METRIC_DAYS = 7;
+const POST_DAYS = 30;
+
+/** Engagements stored with a snapshot: likes + comments + shares + saves; null if none reported. */
+export function postEngagements(metrics: ExternalPostData['metrics']): number | null {
+  const parts = [metrics.likes, metrics.comments, metrics.shares, metrics.saves].filter(
+    (value): value is number => value !== undefined,
+  );
+  return parts.length === 0 ? null : parts.reduce((sum, value) => sum + value, 0);
+}
+
+function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+// Last value wins: one upsert statement cannot touch the same key twice.
+function uniqueBy<T>(items: T[], key: (item: T) => string): T[] {
+  return [...new Map(items.map((item) => [key(item), item])).values()];
+}
+
+class SyncFailure extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function fetchAndStore(target: SyncTarget, now: Date): Promise<void> {
+  const tokens = await getValidTokens(target.id, now);
+  const provider = getProvider(target.platform);
+  if (!tokens.ok || !provider) {
+    throw new SyncFailure(
+      tokens.ok ? 'PROVIDER_PERMANENT' : tokens.error.code,
+      tokens.ok ? 'Platform is not configured' : tokens.error.message,
+    );
+  }
+  const firstSync = target.lastSyncedAt === null;
+  const metricDays = firstSync ? FIRST_SYNC_DAYS : METRIC_DAYS;
+  const postDays = firstSync ? FIRST_SYNC_DAYS : POST_DAYS;
+
+  const daily = await provider.fetchDailyMetrics(
+    tokens.data,
+    target.externalId,
+    isoDay(new Date(now.getTime() - (metricDays - 1) * DAY_MS)),
+    isoDay(now),
+  );
+  await upsertDailyMetrics(
+    target.id,
+    uniqueBy(daily, (row) => row.date),
+  );
+
+  const posts = await provider.fetchRecentPosts(
+    tokens.data,
+    target.externalId,
+    new Date(now.getTime() - postDays * DAY_MS),
+  );
+  await upsertPostsWithSnapshots(
+    target.id,
+    uniqueBy(posts, (post) => post.externalId).map((post) => ({
+      ...post,
+      engagements: postEngagements(post.metrics),
+    })),
+    now,
+  );
+  await markSynced(target.id, now);
+}
+
+function failureOf(error: unknown): SyncFailure {
+  if (error instanceof SyncFailure) {
+    return error;
+  }
+  if (error instanceof ProviderError) {
+    return new SyncFailure(providerErrorCode(error), error.message);
+  }
+  return new SyncFailure('INTERNAL', (error as Error).message);
+}
+
+async function reportFailure(target: SyncTarget, failure: SyncFailure): Promise<void> {
+  if (failure.code === 'PROVIDER_AUTH') {
+    // Creates the `account_needs_reauth` notification once per transition.
+    await markNeedsReauth(target.id, failure.message);
+    return;
+  }
+  await notify(
+    target.userId,
+    'sync_failed',
+    es.notifications.syncFailed(target.handle, es.platforms[target.platform]),
+    `/accounts/${target.id}`,
+  );
+}
+
+/**
+ * Syncs one account (SYSTEM-ARCHITECTURE.md §9): opens a `sync_run`, upserts daily metrics
+ * and recent posts with a snapshot, and closes the run. A failure leaves the run in `error`,
+ * notifies the owner and, on an auth error, moves the account to `needs_reauth`.
+ */
+export async function syncAccount(
+  accountId: string,
+  trigger: SyncTrigger,
+  now: Date = new Date(),
+): Promise<Result<{ runId: string }>> {
+  const target = await findSyncTarget(accountId);
+  if (!target) {
+    return err(appError('NOT_FOUND', 'Account not found'));
+  }
+  const runId = await startSyncRun(accountId, trigger);
+  const startedAt = Date.now();
+  const fields = { runId, accountId, userId: target.userId, platform: target.platform, trigger };
+  try {
+    await fetchAndStore(target, now);
+    await finishSyncRun(runId, { status: 'success' });
+    logger.info('Sync run finished', {
+      ...fields,
+      durationMs: Date.now() - startedAt,
+      result: 'success',
+    });
+    return ok({ runId });
+  } catch (error) {
+    const failure = failureOf(error);
+    await finishSyncRun(runId, {
+      status: 'error',
+      errorCode: failure.code,
+      errorMessage: failure.message,
+    });
+    await reportFailure(target, failure);
+    logger.error('Sync run finished', {
+      ...fields,
+      durationMs: Date.now() - startedAt,
+      result: 'error',
+      errorCode: failure.code,
+      reason: failure.message,
+    });
+    return err(appError(failure.code, 'Sync failed'));
+  }
+}
+
+export type ScheduledSyncSummary = { processed: number; succeeded: number; failed: number };
+
+/**
+ * Cron entry point: syncs up to 25 active accounts not synced in the last 6 hours. Each
+ * account runs on its own, so one failure never stops the others.
+ */
+export async function runScheduledSync(now: Date = new Date()): Promise<ScheduledSyncSummary> {
+  const startedAt = Date.now();
+  const accountIds = await listAccountsDueForSync(
+    new Date(now.getTime() - CRON_INTERVAL_MS),
+    CRON_BATCH_SIZE,
+  );
+  logger.info('Scheduled sync started', { accounts: accountIds.length });
+  const summary: ScheduledSyncSummary = { processed: 0, succeeded: 0, failed: 0 };
+  for (const accountId of accountIds) {
+    summary.processed += 1;
+    try {
+      const result = await syncAccount(accountId, 'cron', now);
+      summary[result.ok ? 'succeeded' : 'failed'] += 1;
+    } catch (error) {
+      summary.failed += 1;
+      logger.error('Scheduled sync of an account crashed', {
+        accountId,
+        reason: (error as Error).message,
+      });
+    }
+  }
+  logger.info('Scheduled sync finished', { ...summary, durationMs: Date.now() - startedAt });
+  return summary;
+}
+
+/**
+ * "Sincronizar ahora": syncs one of the user's accounts at most once every 5 minutes.
+ * Another user's account is `NOT_FOUND`; a second request within 5 minutes is `RATE_LIMITED`.
+ */
+export async function requestManualSync(
+  userId: string,
+  accountId: string,
+  now: Date = new Date(),
+): Promise<Result<{ runId: string }>> {
+  const claim = await claimManualSync(
+    userId,
+    accountId,
+    now,
+    new Date(now.getTime() - MANUAL_SYNC_INTERVAL_MS),
+  );
+  if (claim === 'not_found') {
+    return err(appError('NOT_FOUND', 'Account not found'));
+  }
+  if (claim === 'rate_limited') {
+    return err(appError('RATE_LIMITED', 'Manual sync allowed once every 5 minutes'));
+  }
+  return syncAccount(accountId, 'manual', now);
+}

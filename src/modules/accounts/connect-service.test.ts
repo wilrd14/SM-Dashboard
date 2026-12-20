@@ -11,8 +11,10 @@ const repo = vi.hoisted(() => ({
   upsertConnectedAccount: vi.fn(),
 }));
 const registry = vi.hoisted(() => ({ provider: undefined as SocialProvider | undefined }));
+const sync = vi.hoisted(() => ({ syncAccount: vi.fn() }));
 
 vi.mock('./repository', () => repo);
+vi.mock('@/modules/metrics/sync-service', () => sync);
 vi.mock('@/modules/notifications/service', () => ({ notify: vi.fn() }));
 vi.mock('@/modules/providers/registry', () => ({ getProvider: () => registry.provider }));
 
@@ -110,6 +112,14 @@ describe('completeConnect', () => {
     expect(saved.tokens.accessTokenEnc).toMatch(/^v1:/);
     expect(JSON.stringify(saved.tokens)).not.toContain('mock-access-demo');
     expect(exchangeCode.mock.calls[0]?.[0].codeVerifier).toHaveLength(43);
+    expect(sync.syncAccount).toHaveBeenCalledWith(ACCOUNT_ID, 'connect');
+  });
+
+  it('keeps the account connected when the first sync crashes', async () => {
+    sync.syncAccount.mockRejectedValueOnce(new Error('database down'));
+    const flow = await started();
+    const result = await completeConnect({ userId: 'user-1', platform: 'mock', ...flow });
+    expect(result).toEqual({ ok: true, data: { accountId: ACCOUNT_ID } });
   });
 
   it.each([
@@ -128,6 +138,7 @@ describe('completeConnect', () => {
     expect(result).toEqual({ ok: false, error: 'oauth_state' });
     expect(exchangeCode).not.toHaveBeenCalled();
     expect(repo.upsertConnectedAccount).not.toHaveBeenCalled();
+    expect(sync.syncAccount).not.toHaveBeenCalled();
   });
 
   it('answers oauth_state when the cookie is missing', async () => {
