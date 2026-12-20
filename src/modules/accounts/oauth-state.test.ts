@@ -85,11 +85,16 @@ describe('oauth state cookie', () => {
   it('rejects a sealed cookie with any byte changed', () => {
     const { payload, cookieValue } = sealed();
     const parts = cookieValue.split('.');
-    const body = parts[3] ?? '';
-    parts[3] = `${body.slice(0, -1)}${body.endsWith('A') ? 'B' : 'A'}`;
     const input = { state: payload.state, platform: 'mock' as const, userId: 'user-1', now };
     expect(verifyOAuthState({ ...input, cookieValue })).toEqual(payload);
-    expect(verifyOAuthState({ ...input, cookieValue: parts.join('.') })).toBeUndefined();
+
+    for (const index of [1, 2, 3]) {
+      const bytes = Buffer.from(parts[index] ?? '', 'base64url');
+      bytes[0] = (bytes[0] ?? 0) ^ 0x01;
+      const tamperedParts = [...parts];
+      tamperedParts[index] = bytes.toString('base64url');
+      expect(verifyOAuthState({ ...input, cookieValue: tamperedParts.join('.') })).toBeUndefined();
+    }
   });
 
   it('uses a short-lived httpOnly Lax cookie, secure only over https', () => {
