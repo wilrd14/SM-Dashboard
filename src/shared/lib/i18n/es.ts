@@ -41,6 +41,18 @@ export const es = {
   notifications: {
     accountNeedsReauth: (handle: string, platform: string) =>
       `La cuenta ${handle} de ${platform} requiere reconexión.`,
+    title: 'Notificaciones',
+    open: (unread: number) =>
+      unread === 0 ? 'Notificaciones' : `Notificaciones, ${unread} sin leer`,
+    markAllRead: 'Marcar todo como leído',
+    markAllReadError: 'No pudimos marcar las notificaciones. Inténtalo de nuevo.',
+    unread: 'Sin leer',
+    empty:
+      'No tienes notificaciones. Te avisaremos si una cuenta necesita reconexión o falla una sincronización.',
+    types: {
+      account_needs_reauth: 'Requiere reconexión',
+      sync_failed: 'Sincronización fallida',
+    },
   },
   metrics: {
     followers: {
@@ -136,7 +148,20 @@ export const es = {
     },
     settings: {
       title: 'Ajustes',
-      placeholder: 'El perfil, la zona horaria y el tema se configurarán aquí.',
+      profile: 'Perfil',
+      email: 'Email',
+      preferences: 'Preferencias',
+      timezone: 'Zona horaria',
+      timezoneCurrent: (zone: string) => `Actual: ${zone}`,
+      timezoneSearch: 'Buscar zona horaria',
+      timezonePlaceholder: 'Ej.: Madrid, Buenos Aires…',
+      timezoneResults: 'Zonas horarias',
+      timezoneNoResults: 'Ninguna zona horaria coincide con tu búsqueda.',
+      theme: 'Tema',
+      themes: { light: 'Claro', dark: 'Oscuro', system: 'Sistema' },
+      saved: 'Preferencias guardadas.',
+      saveError: 'No pudimos guardar el cambio. Inténtalo de nuevo.',
+      loadError: 'No pudimos cargar tus ajustes.',
     },
   },
 } as const;
