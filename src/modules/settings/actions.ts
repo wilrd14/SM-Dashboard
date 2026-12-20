@@ -8,6 +8,7 @@ import { appError } from '@/shared/lib/errors';
 import { err, type Result } from '@/shared/lib/result';
 import { THEME_COOKIE } from '@/shared/ui/theme';
 
+import { deleteUserSchema } from './schemas';
 import { deleteAccount, updatePreferences } from './service';
 
 export async function updatePreferencesAction(
@@ -30,19 +31,20 @@ export async function updatePreferencesAction(
   return result;
 }
 
-export async function deleteUserAction(input: unknown): Promise<Result<{ deleted: true }>> {
+export async function deleteUserAction(input: unknown): Promise<Result<void>> {
   const session = await requireUser({ mode: 'action' });
   if (!session.ok) {
     return session;
   }
-  const confirmEmail =
-    typeof input === 'object' && input !== null && 'confirmEmail' in input
-      ? String((input as { confirmEmail: unknown }).confirmEmail ?? '')
-      : '';
-  if (!confirmEmail) {
-    return err(appError('VALIDATION', 'El email de confirmación es obligatorio'));
+  const parsed = deleteUserSchema.safeParse(input);
+  if (!parsed.success) {
+    return err(
+      appError('VALIDATION', 'El email de confirmación es obligatorio', {
+        confirmEmail: 'El email de confirmación es obligatorio',
+      }),
+    );
   }
-  const result = await deleteAccount(session.data.user.id, confirmEmail);
+  const result = await deleteAccount(session.data.user.id, parsed.data.confirmEmail);
   if (result.ok) {
     // Sessions already cascade with the user row; signing out also clears the session cookie.
     await auth.api.signOut({ headers: await headers() });

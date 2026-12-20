@@ -92,7 +92,7 @@ describe('settings', () => {
     expect(await db.select().from(user).where(eq(user.id, userId))).toHaveLength(1);
 
     const deleted = await deleteAccount(userId, email);
-    expect(deleted).toEqual({ ok: true, data: { deleted: true } });
+    expect(deleted).toEqual({ ok: true, data: undefined });
     expect(await db.select().from(user).where(eq(user.id, userId))).toHaveLength(0);
     expect(
       await db.select().from(socialAccount).where(eq(socialAccount.userId, userId)),

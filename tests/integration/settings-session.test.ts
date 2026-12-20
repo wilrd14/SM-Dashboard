@@ -68,7 +68,7 @@ describe('deleteUserAction', () => {
     const signOut = vi.spyOn(auth.api, 'signOut');
     const result = await deleteUserAction({ confirmEmail: email });
 
-    expect(result).toEqual({ ok: true, data: { deleted: true } });
+    expect(result).toEqual({ ok: true, data: undefined });
     expect(await db.select().from(user).where(eq(user.id, userId))).toHaveLength(0);
     expect(await db.select().from(session).where(eq(session.userId, userId))).toHaveLength(0);
     expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).toBeNull();
@@ -78,7 +78,7 @@ describe('deleteUserAction', () => {
     signOut.mockRestore();
   });
 
-  it('keeps the user and the session when the confirmation email differs', async () => {
+  it('keeps the user and the session when the confirmation email is missing or differs', async () => {
     const { auth } = await import('@/modules/auth/auth');
     const { deleteUserAction } = await import('@/modules/settings/actions');
 
@@ -93,6 +93,15 @@ describe('deleteUserAction', () => {
     currentHeaders = new Headers({ cookie });
 
     const signOut = vi.spyOn(auth.api, 'signOut');
+    const missing = await deleteUserAction({});
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) {
+      expect(missing.error.code).toBe('VALIDATION');
+      expect(missing.error.fields?.confirmEmail).toBeDefined();
+    }
+    const blank = await deleteUserAction({ confirmEmail: '   ' });
+    expect(blank.ok).toBe(false);
+
     const result = await deleteUserAction({ confirmEmail: 'other@example.com' });
 
     expect(result.ok).toBe(false);

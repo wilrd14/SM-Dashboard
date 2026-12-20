@@ -55,10 +55,7 @@ export async function updatePreferences(
   return ok({ timezone: updated.timezone, theme: updated.theme });
 }
 
-export async function deleteAccount(
-  userId: string,
-  confirmEmail: string,
-): Promise<Result<{ deleted: true }>> {
+export async function deleteAccount(userId: string, confirmEmail: string): Promise<Result<void>> {
   const current = await getUserPreferences(userId);
   if (!current) {
     return err(appError('NOT_FOUND', 'Usuario no encontrado'));
@@ -76,5 +73,5 @@ export async function deleteAccount(
   if (!deleted) {
     return err(appError('NOT_FOUND', 'Usuario no encontrado'));
   }
-  return ok({ deleted: true });
+  return ok(undefined);
 }
