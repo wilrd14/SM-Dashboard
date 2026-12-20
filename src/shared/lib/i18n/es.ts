@@ -42,6 +42,45 @@ export const es = {
     accountNeedsReauth: (handle: string, platform: string) =>
       `La cuenta ${handle} de ${platform} requiere reconexión.`,
   },
+  metrics: {
+    followers: {
+      label: 'Seguidores',
+      definition: 'Personas que siguen tus cuentas al final del periodo, sumando todas.',
+    },
+    impressions: {
+      label: 'Impresiones',
+      definition: 'Veces que se mostró tu contenido, contando las repeticiones.',
+    },
+    reach: { label: 'Alcance', definition: 'Personas distintas que vieron tu contenido.' },
+    engagements: {
+      label: 'Interacciones',
+      definition: 'Suma de me gusta, comentarios, compartidos y guardados que informa cada red.',
+    },
+    engagementRate: {
+      label: 'Tasa de interacción',
+      definition: 'Interacciones entre alcance (o entre impresiones si la red no da alcance).',
+    },
+    unavailable: 'No disponible',
+    whatIs: (label: string) => `Qué es ${label}`,
+    up: 'Sube',
+    down: 'Baja',
+    flat: 'Sin cambios',
+  },
+  chart: {
+    showTable: 'Ver como tabla',
+    hideTable: 'Ocultar tabla',
+    legend: 'Red destacada',
+    date: 'Fecha',
+  },
+  syncStatus: {
+    label: 'Estado de sincronización',
+    synced: 'Sincronizado',
+    upToDate: (ok: number, total: number) => `${ok} de ${total} al día`,
+    never: 'Sin sincronizar',
+    allOk: 'Todas las cuentas están al día.',
+    affected: 'Cuentas con avisos:',
+    justNow: 'hace un momento',
+  },
   actions: {
     cancel: 'Cancelar',
     confirm: 'Confirmar',
@@ -52,6 +91,38 @@ export const es = {
     dashboard: {
       title: 'Dashboard',
       placeholder: 'El resumen de métricas aparecerá aquí.',
+      rangeTitle: (days: number) => `Últimos ${days} días`,
+      rangeOption: (days: number) => `${days} días`,
+      rangeLabel: 'Rango',
+      platformsLabel: 'Redes',
+      allPlatforms: 'Todas las redes',
+      somePlatforms: (count: number) => (count === 1 ? '1 red' : `${count} redes`),
+      exportCsv: 'Exportar CSV',
+      exportCsvSoon: 'Disponible pronto',
+      comparison: (days: number) => `vs los ${days} días anteriores`,
+      chartTitle: (metric: string) => `${metric} por día`,
+      chartSummary: (metric: string, period: string, total: string, trend: string) =>
+        `${metric} por día, ${period}. Total: ${total}. Tendencia: ${trend}.`,
+      trend: { up: 'sube', down: 'baja', flat: 'estable' },
+      byAccount: 'Por cuenta',
+      columns: {
+        account: 'Cuenta',
+        platform: 'Red',
+        followers: 'Seguidores',
+        change: 'Variación',
+        engagements: 'Interacciones',
+        rate: 'Tasa',
+      },
+      empty: {
+        title: 'Aún no hay cuentas conectadas',
+        description: 'Aún no hay cuentas conectadas. Conecta tu primera red para ver sus métricas.',
+        action: 'Conectar cuenta',
+      },
+      noData: 'No hay datos en este periodo. Prueba con un rango más amplio.',
+      loadError: 'No pudimos cargar estas métricas.',
+      reauth: (platform: string, handle: string) =>
+        `${platform} · ${handle} necesita que vuelvas a conectarla para seguir sincronizando.`,
+      reconnect: 'Reconectar',
     },
     accounts: {
       title: 'Cuentas',
