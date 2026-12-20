@@ -27,7 +27,7 @@ type KpiStripProps = {
 
 // 2 / 3 / 5 per row at mobile / tablet / desktop; `grow` makes the last row fill the width.
 const CELL =
-  'relative flex min-w-0 grow basis-2/5 flex-col gap-1 bg-surface p-4 md:basis-1/4 lg:basis-0';
+  'relative flex min-w-0 grow basis-2/5 flex-col gap-1 bg-surface p-4 md:basis-1/4 lg:basis-0 lg:px-3';
 const STRIP = 'flex flex-wrap gap-px overflow-hidden rounded-card border border-border bg-border';
 
 const CHANGE = {
@@ -49,7 +49,7 @@ function CellBody({ cell, comparison }: { cell: KpiCell; comparison: string }) {
         // 28 px KPI value is fixed by Brief §5.2 and has no Tailwind step.
         <span
           title={cell.exactValue}
-          className="block font-mono text-[28px] leading-9 font-medium text-text tabular-nums"
+          className="block font-mono text-[28px] leading-9 font-medium whitespace-nowrap text-text tabular-nums"
         >
           {cell.value}
         </span>
@@ -76,7 +76,7 @@ export function KpiStrip({ cells, selected, onSelect, comparison }: KpiStripProp
         return (
           <div key={cell.id} className={cn(CELL, isSelected && 'bg-surface-2')}>
             <div className="flex items-center gap-1">
-              <span aria-hidden className="truncate text-xs leading-4 font-medium text-text-muted">
+              <span aria-hidden className="text-xs leading-4 font-medium text-text-muted">
                 {cell.label}
               </span>
               <Tooltip>

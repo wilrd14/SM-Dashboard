@@ -26,11 +26,11 @@ const dayMonthYear = new Intl.DateTimeFormat(LOCALE, {
 const noDot = (text: string) => text.replace(/\./g, '');
 const toDate = (day: string) => new Date(`${day}T00:00:00Z`);
 
-/** Big numbers abbreviated as the Brief asks (§10): 12,4 k · 1,3 M. */
+/** Big numbers abbreviated as the Brief asks (§10): 12,4 k · 1,3 M (non-breaking space). */
 export function formatCompact(value: number): string {
   const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${oneDecimal.format(value / 1_000_000)} M`;
-  if (abs >= 1_000) return `${oneDecimal.format(value / 1_000)} k`;
+  if (abs >= 1_000_000) return `${oneDecimal.format(value / 1_000_000)}\u00a0M`;
+  if (abs >= 1_000) return `${oneDecimal.format(value / 1_000)}\u00a0k`;
   return oneDecimal.format(value);
 }
 

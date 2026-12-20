@@ -58,7 +58,7 @@ export function SyncStatus({ accounts, now }: SyncStatusProps) {
         <button
           type="button"
           data-tone={summary.tone}
-          className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 font-mono text-xs leading-4 text-text-muted hover:bg-surface-2 md:min-h-9"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-1 md:min-h-9 md:gap-2 md:px-2 font-mono text-xs leading-4 text-text-muted hover:bg-surface-2"
         >
           <span
             aria-hidden
