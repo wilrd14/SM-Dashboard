@@ -57,7 +57,7 @@ export function PublishedPostsTable({ data, accounts }: Props) {
       <input type="hidden" name="dir" value={data.sort.direction} />
       <button className="h-11 rounded-control bg-primary px-4 text-sm font-medium text-primary-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" type="submit">{post.applyFilters}</button>
     </form>
-    <div className="overflow-x-auto rounded-card border border-border bg-surface" tabIndex={0} aria-label={post.title}>
+    <div className="overflow-x-auto rounded-card border border-border bg-surface">
       <table className="w-full min-w-[820px] border-collapse text-sm text-text">
         <thead className="border-b border-border bg-surface-2"><tr>
           <SortLink label={post.date} by="date" data={data} />
