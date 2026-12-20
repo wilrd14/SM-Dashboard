@@ -15,6 +15,13 @@ export const es = {
     notifications: 'Notificaciones',
     userMenu: 'Menú de usuario',
     openSettings: 'Ajustes',
+    signOut: 'Cerrar sesión',
+  },
+  auth: {
+    unauthorized:
+      'No tienes acceso a SM-Dashboard. Entra desde el enlace protegido por Cloudflare Access.',
+    misconfigured:
+      'SM-Dashboard no está bien configurado. Revisa las variables de Cloudflare Access.',
   },
   platforms: {
     instagram: 'Instagram',

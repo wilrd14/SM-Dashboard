@@ -20,7 +20,13 @@ export const envSchema = z.object({
   DATABASE_URL: requiredString,
   DATABASE_URL_TEST: optionalString,
   APP_URL: requiredString,
-  BETTER_AUTH_SECRET: requiredString,
+  // Unused since Cloudflare Access replaced Better Auth sessions; kept optional so old env files load.
+  BETTER_AUTH_SECRET: optionalString,
+  // `local` skips Cloudflare Access for development and tests; it is refused in production.
+  AUTH_MODE: z.enum(['cloudflare-access', 'local']).optional(),
+  CF_ACCESS_TEAM_DOMAIN: optionalString,
+  CF_ACCESS_AUD: optionalString,
+  OWNER_EMAIL: optionalString,
   TOKEN_ENCRYPTION_KEY: requiredString.refine(isBase64Key32Bytes, {
     message: 'must be 32 bytes encoded as base64',
   }),
