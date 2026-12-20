@@ -55,7 +55,7 @@ export function ThemePicker({ value }: { value: ThemePreference }) {
       </legend>
       <div
         aria-busy={pending || undefined}
-        className="inline-flex w-full rounded-control border border-border bg-surface p-0.5 md:w-auto"
+        className="inline-flex w-full rounded-control border border-border bg-surface p-0.5 md:w-auto md:self-start"
       >
         {OPTIONS.map(({ value: option, icon: Icon }) => (
           <label
