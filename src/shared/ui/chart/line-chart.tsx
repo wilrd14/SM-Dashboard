@@ -40,6 +40,8 @@ type LineChartProps = {
   /** Exact format for the accessible table; defaults to `formatValue`. */
   formatExact?: (value: number) => string;
   emptyText: string;
+  /** Accessible name of the legend buttons; defaults to the network legend of the dashboard. */
+  legendLabel?: string;
 };
 
 const TICK = { fill: 'var(--color-text-muted)', fontSize: 12 };
@@ -68,7 +70,11 @@ export function LineChart(props: LineChartProps) {
         <ChartDrawing {...props} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label={es.chart.legend} className="flex flex-wrap gap-1">
+        <div
+          role="group"
+          aria-label={props.legendLabel ?? es.chart.legend}
+          className="flex flex-wrap gap-1"
+        >
           {series.map((item) => (
             <button
               key={item.key}
