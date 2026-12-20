@@ -31,10 +31,10 @@ const {
   getAccountSeries,
   getAccountsSummary,
   getDailyTotals,
+  getLastDaysRange,
   getLatestFollowers,
-  getTopPosts,
-  listPublishedPosts,
 } = await import('@/modules/metrics/repository');
+const { getTopPosts, listPublishedPosts } = await import('@/modules/metrics/posts-repository');
 
 const OWNER = 'metrics-q-owner';
 const OTHER = 'metrics-q-other';
@@ -61,13 +61,13 @@ async function createAccount({ userId, platform, key }: AccountInput): Promise<s
 
 type Snapshot = { at: string; impressions: number | null; reach: number | null; eng: number };
 
-async function createPost(accountId: string, key: string, day: string, snaps: Snapshot[]) {
+async function createPost(accountId: string, key: string, at: string, snaps: Snapshot[]) {
   const [post] = await db
     .insert(externalPost)
     .values({
       socialAccountId: accountId,
       externalId: key,
-      publishedAt: new Date(`${day}T12:00:00.000Z`),
+      publishedAt: new Date(at.includes('T') ? at : `${at}T12:00:00.000Z`),
       caption: `Post ${key}`,
       permalink: `https://example.com/p/${key}`,
       mediaType: 'image',
@@ -88,7 +88,12 @@ async function createPost(accountId: string, key: string, day: string, snaps: Sn
 async function seedData() {
   await client`delete from "user" where id in (${OWNER}, ${OTHER})`;
   await db.insert(user).values([
-    { id: OWNER, name: 'Owner', email: 'metrics-q-owner@example.com' },
+    {
+      id: OWNER,
+      name: 'Owner',
+      email: 'metrics-q-owner@example.com',
+      timezone: 'America/Santo_Domingo',
+    },
     { id: OTHER, name: 'Other', email: 'metrics-q-other@example.com' },
   ]);
   ids.insta = await createAccount({ userId: OWNER, platform: 'instagram', key: 'mq-insta' });
@@ -119,6 +124,10 @@ async function seedData() {
   await createPost(ids.x, 'mq-noreach', '2026-03-02', [
     { at: '2026-03-03T13:00:00Z', impressions: 100, reach: null, eng: 30 },
   ]);
+  // 02:00 UTC on Mar 3 is still Mar 2 in Santo Domingo (UTC-4).
+  await createPost(ids.x, 'mq-late', '2026-03-03T02:00:00.000Z', [
+    { at: '2026-03-03T13:00:00Z', impressions: 100, reach: 100, eng: 5 },
+  ]);
   await createPost(ids.insta, 'mq-out-of-range', '2026-02-01', [
     { at: '2026-02-02T13:00:00Z', impressions: 10, reach: 10, eng: 10 },
   ]);
@@ -139,39 +148,35 @@ describe('metrics queries', () => {
     await client.end();
   });
 
-  it('sums daily totals of the owner only and keeps unreported metrics as null', async () => {
+  it('sums daily totals per day and platform for the owner only, keeping null', async () => {
     const all = await getDailyTotals(OWNER, '2026-03-01', '2026-03-02');
-    expect(all).toEqual([
-      {
-        date: '2026-03-01',
-        followers: 1300,
-        impressions: 140,
-        reach: 50,
-        engagements: 5,
-        profileViews: null,
-      },
-      {
-        date: '2026-03-02',
-        followers: 1010,
-        impressions: 160,
-        reach: 50,
-        engagements: 5,
-        profileViews: null,
-      },
+    const shape = (row: (typeof all)[number]) => [
+      row.date,
+      row.platform,
+      row.followers,
+      row.impressions,
+      row.reach,
+      row.engagements,
+      row.profileViews,
+    ];
+    expect(all.map(shape)).toEqual([
+      ['2026-03-01', 'instagram', 1000, 100, 50, 5, null],
+      ['2026-03-01', 'x', 300, 40, null, null, null],
+      ['2026-03-02', 'instagram', 1010, 100, 50, 5, null],
+      ['2026-03-02', 'x', null, 60, null, null, null],
     ]);
 
     const xOnly = await getDailyTotals(OWNER, '2026-03-02', '2026-03-02', ['x']);
-    expect(xOnly).toEqual([
-      {
-        date: '2026-03-02',
-        followers: null,
-        impressions: 60,
-        reach: null,
-        engagements: null,
-        profileViews: null,
-      },
-    ]);
+    expect(xOnly.map(shape)).toEqual([['2026-03-02', 'x', null, 60, null, null, null]]);
     expect(await getDailyTotals(OTHER, '2026-03-01', '2026-03-01', ['x'])).toEqual([]);
+  });
+
+  it("computes the last N days from today in the user's time zone", async () => {
+    const now = new Date('2026-03-03T02:00:00.000Z');
+    // Santo Domingo is still on Mar 2; the other user keeps the UTC default.
+    expect(await getLastDaysRange(OWNER, 7, now)).toEqual({ from: '2026-02-24', to: '2026-03-02' });
+    expect(await getLastDaysRange(OTHER, 7, now)).toEqual({ from: '2026-02-25', to: '2026-03-03' });
+    await expect(getLastDaysRange('metrics-q-missing', 7, now)).rejects.toThrow();
   });
 
   it('adds the latest reported followers per account', async () => {
@@ -212,21 +217,27 @@ describe('metrics queries', () => {
     ]);
     expect(await getTopPosts(OWNER, ids.insta, '2026-03-01', '2026-03-02', 1)).toHaveLength(1);
     expect(await getTopPosts(OWNER, ids.foreign, '2026-03-01', '2026-03-02', 5)).toEqual([]);
-    const [noReach] = await getTopPosts(OWNER, ids.x, '2026-03-02', '2026-03-02', 5);
-    expect(noReach?.engagementRate).toBeCloseTo(0.3);
+    const xDay = await getTopPosts(OWNER, ids.x, '2026-03-02', '2026-03-02', 5);
+    expect(xDay.map((row) => row.caption)).toEqual(['Post mq-noreach', 'Post mq-late']);
+    expect(xDay[0]?.engagementRate).toBeCloseTo(0.3);
+    // With UTC the late post falls on Mar 3 and leaves the range.
+    await client`update "user" set timezone = 'UTC' where id = ${OWNER}`;
+    const utcDay = await getTopPosts(OWNER, ids.x, '2026-03-02', '2026-03-02', 5);
+    await client`update "user" set timezone = 'America/Santo_Domingo' where id = ${OWNER}`;
+    expect(utcDay.map((row) => row.caption)).toEqual(['Post mq-noreach']);
   });
 
   it('paginates, sorts and filters published posts of the owner', async () => {
     const byDate = { by: 'date', direction: 'desc' } as const;
     const first = await listPublishedPosts(OWNER, {}, byDate, 1);
-    expect(first).toMatchObject({ total: 31, page: 1, pageSize: 25, pageCount: 2 });
+    expect(first).toMatchObject({ total: 32, page: 1, pageSize: 25, pageCount: 2 });
     expect(first.items).toHaveLength(25);
     expect(first.items.every((row) => row.accountId !== ids.foreign)).toBe(true);
     const dates = first.items.map((row) => row.publishedAt.getTime());
     expect(dates).toEqual([...dates].sort((a, b) => b - a));
 
     const second = await listPublishedPosts(OWNER, {}, byDate, 2);
-    expect(second.items).toHaveLength(6);
+    expect(second.items).toHaveLength(7);
     expect(second.items.at(-1)?.caption).toBe('Post mq-bulk-1');
 
     const asc = await listPublishedPosts(OWNER, {}, { by: 'date', direction: 'asc' }, 1);
@@ -243,7 +254,7 @@ describe('metrics queries', () => {
     const insta = await listPublishedPosts(OWNER, { platforms: ['instagram'] }, byDate, 1);
     expect(insta.total).toBe(3);
     const xAccount = await listPublishedPosts(OWNER, { accountId: ids.x }, byDate, 1);
-    expect(xAccount.total).toBe(28);
+    expect(xAccount.total).toBe(29);
     const foreign = await listPublishedPosts(OWNER, { accountId: ids.foreign }, byDate, 1);
     expect(foreign).toMatchObject({ total: 0, items: [], pageCount: 0 });
   });
