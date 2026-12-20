@@ -1,0 +1,69 @@
+import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { user } from '@/db/schema';
+import { loadEnv } from '@/shared/config/env';
+
+for (const file of ['.env', '.env.local']) {
+  try {
+    process.loadEnvFile(file);
+  } catch {
+    // optional
+  }
+}
+
+const env = loadEnv();
+const databaseUrl = env.DATABASE_URL_TEST ?? env.DATABASE_URL;
+process.env.DATABASE_URL = databaseUrl;
+
+const client = postgres(databaseUrl, { max: 1 });
+const db = drizzle(client);
+const userId = 'settings-owner';
+const { updatePreferences } = await import('@/modules/settings/service');
+const email = 'settings-owner@example.com';
+
+describe('settings', () => {
+  beforeAll(async () => {
+    await client`delete from "user" where id = ${userId}`;
+    await db.insert(user).values({ id: userId, name: 'Settings', email });
+  });
+
+  beforeEach(async () => {
+    const existing = await db.select().from(user).where(eq(user.id, userId));
+    if (existing.length === 0) {
+      await db.insert(user).values({ id: userId, name: 'Settings', email });
+    }
+  });
+
+  afterAll(async () => {
+    await client`delete from "user" where id = ${userId}`;
+    await client.end();
+  });
+
+  it('rejects an invalid timezone and an unknown theme', async () => {
+    const badZone = await updatePreferences(userId, { timezone: 'Not/AZone' });
+    expect(badZone.ok).toBe(false);
+    if (!badZone.ok) {
+      expect(badZone.error.code).toBe('VALIDATION');
+    }
+
+    const badTheme = await updatePreferences(userId, { theme: 'sepia' });
+    expect(badTheme.ok).toBe(false);
+    if (!badTheme.ok) {
+      expect(badTheme.error.code).toBe('VALIDATION');
+    }
+  });
+
+  it('updates timezone and theme', async () => {
+    const result = await updatePreferences(userId, {
+      timezone: 'America/Santo_Domingo',
+      theme: 'dark',
+    });
+    expect(result).toEqual({
+      ok: true,
+      data: { timezone: 'America/Santo_Domingo', theme: 'dark' },
+    });
+  });
+});
