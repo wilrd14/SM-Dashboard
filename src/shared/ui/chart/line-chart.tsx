@@ -1,0 +1,214 @@
+'use client';
+
+import { useId, useState } from 'react';
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+
+import { es } from '@/shared/lib/i18n/es';
+import { Button } from '@/shared/ui/button';
+import { cn } from '@/shared/ui/cn';
+
+export type ChartSeries = {
+  key: string;
+  label: string;
+  /** A CSS color, normally a token: `var(--platform-instagram)`. */
+  color: string;
+};
+
+export type ChartDatum = Record<string, string | number | null | undefined>;
+
+type LineChartProps = {
+  title: string;
+  /** Text summary with the trend, read instead of the drawing (Brief §9). */
+  summary: string;
+  data: ChartDatum[];
+  xKey: string;
+  series: ChartSeries[];
+  highlighted: string | null;
+  onHighlight: (key: string) => void;
+  formatX: (value: string) => string;
+  /** Compact format for axis and tooltip. */
+  formatValue: (value: number) => string;
+  /** Exact format for the accessible table; defaults to `formatValue`. */
+  formatExact?: (value: number) => string;
+  emptyText: string;
+};
+
+const TICK = { fill: 'var(--color-text-muted)', fontSize: 12 };
+
+function hasValues(data: ChartDatum[], series: ChartSeries[]) {
+  return data.some((row) => series.some((item) => typeof row[item.key] === 'number'));
+}
+
+/** Daily line chart: highlighted series in its color with an area, the rest neutral (Brief §5.1). */
+export function LineChart(props: LineChartProps) {
+  const { summary, data, series, highlighted, onHighlight, emptyText } = props;
+  const [showTable, setShowTable] = useState(false);
+  const tableId = useId();
+
+  if (!hasValues(data, series)) {
+    return (
+      <div className="flex h-70 items-center justify-center rounded-control bg-surface-2 px-4 text-center text-sm leading-5 text-text-muted">
+        {emptyText}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="img" aria-label={summary} className="h-70 w-full">
+        <ChartDrawing {...props} />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label={es.chart.legend} className="flex flex-wrap gap-1">
+          {series.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={item.key === highlighted}
+              onClick={() => onHighlight(item.key)}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-xs leading-4 font-medium text-text-muted hover:bg-surface-2 hover:text-text md:min-h-8',
+                item.key === highlighted && 'bg-surface-2 text-text',
+              )}
+            >
+              <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-xs"
+                style={{ backgroundColor: item.color }}
+              />
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={showTable}
+          aria-controls={tableId}
+          onClick={() => setShowTable((value) => !value)}
+        >
+          {showTable ? es.chart.hideTable : es.chart.showTable}
+        </Button>
+      </div>
+      <div id={tableId} hidden={!showTable} className="overflow-x-auto">
+        {showTable ? <ChartTable {...props} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function ChartDrawing({ data, xKey, series, highlighted, formatX, formatValue }: LineChartProps) {
+  const muted = series.filter((item) => item.key !== highlighted);
+  const main = series.find((item) => item.key === highlighted);
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <CartesianGrid vertical={false} stroke="var(--color-border)" />
+        <XAxis
+          dataKey={xKey}
+          tickFormatter={formatX}
+          tick={TICK}
+          axisLine={false}
+          tickLine={false}
+          minTickGap={24}
+        />
+        <YAxis
+          tickFormatter={formatValue}
+          tick={TICK}
+          axisLine={false}
+          tickLine={false}
+          width={48}
+        />
+        <Tooltip
+          cursor={{ stroke: 'var(--color-border)' }}
+          content={({ active, payload, label }) =>
+            active && payload.length > 0 ? (
+              <div className="rounded-control border border-border bg-surface px-2 py-1 text-xs leading-4 text-text shadow-float">
+                <p className="text-text-muted">{formatX(String(label))}</p>
+                {payload.map((entry) => (
+                  <p key={String(entry.dataKey)} className="flex justify-between gap-3">
+                    <span>{series.find((item) => item.key === entry.dataKey)?.label}</span>
+                    <span className="font-mono tabular-nums">
+                      {typeof entry.value === 'number' ? formatValue(entry.value) : '—'}
+                    </span>
+                  </p>
+                ))}
+              </div>
+            ) : null
+          }
+        />
+        {muted.map((item) => (
+          <Line
+            key={item.key}
+            type="monotone"
+            dataKey={item.key}
+            stroke="var(--color-chart-muted)"
+            strokeWidth={1.5}
+            dot={false}
+            isAnimationActive={false}
+          />
+        ))}
+        {main ? (
+          <Area
+            type="monotone"
+            dataKey={main.key}
+            stroke={main.color}
+            strokeWidth={2.5}
+            fill={main.color}
+            fillOpacity={0.08}
+            dot={false}
+            isAnimationActive={false}
+          />
+        ) : null}
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ChartTable(props: LineChartProps) {
+  const { title, data, xKey, series, formatX } = props;
+  const format = props.formatExact ?? props.formatValue;
+  return (
+    <table className="w-full text-left text-sm leading-5">
+      <caption className="sr-only">{title}</caption>
+      <thead>
+        <tr className="border-b border-border text-xs leading-4 font-medium text-text-muted">
+          <th scope="col" className="py-2 pr-4 font-medium">
+            {es.chart.date}
+          </th>
+          {series.map((item) => (
+            <th key={item.key} scope="col" className="py-2 pr-4 text-right font-medium">
+              {item.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((row) => (
+          <tr key={String(row[xKey])} className="border-b border-border last:border-0">
+            <th scope="row" className="py-2 pr-4 font-normal whitespace-nowrap">
+              {formatX(String(row[xKey]))}
+            </th>
+            {series.map((item) => {
+              const value = row[item.key];
+              return (
+                <td key={item.key} className="py-2 pr-4 text-right font-mono tabular-nums">
+                  {typeof value === 'number' ? format(value) : es.metrics.unavailable}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

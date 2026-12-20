@@ -1,0 +1,53 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+
+import { LineChart, type ChartDatum } from '@/shared/ui/chart/line-chart';
+
+const series = [
+  { key: 'instagram', label: 'Instagram', color: 'var(--platform-instagram)' },
+  { key: 'x', label: 'X', color: 'var(--platform-x)' },
+];
+
+function render(data: ChartDatum[]) {
+  return renderToStaticMarkup(
+    <LineChart
+      title="Impresiones por día"
+      summary="Impresiones por día. Tendencia: sube."
+      data={data}
+      xKey="date"
+      series={series}
+      highlighted="x"
+      onHighlight={() => undefined}
+      formatX={(value) => value}
+      formatValue={(value) => String(value)}
+      emptyText="No hay datos en este periodo."
+    />,
+  );
+}
+
+describe('LineChart', () => {
+  const data = [
+    { date: '2026-12-01', instagram: 10, x: 4 },
+    { date: '2026-12-02', instagram: 12, x: null },
+  ];
+
+  it('exposes the text summary and the table alternative', () => {
+    const html = render(data);
+    expect(html).toContain('role="img"');
+    expect(html).toContain('aria-label="Impresiones por día. Tendencia: sube."');
+    expect(html).toContain('Ver como tabla');
+    expect(html).toContain('aria-expanded="false"');
+  });
+
+  it('renders the legend as buttons with the highlighted network pressed', () => {
+    const html = render(data);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>.*?X<\/button>/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>.*?Instagram<\/button>/);
+  });
+
+  it('shows the empty text when no series has values', () => {
+    const html = render([{ date: '2026-12-01', instagram: null, x: null }]);
+    expect(html).toContain('No hay datos en este periodo.');
+    expect(html).not.toContain('Ver como tabla');
+  });
+});
