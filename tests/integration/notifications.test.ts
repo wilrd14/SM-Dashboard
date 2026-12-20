@@ -19,10 +19,10 @@ const databaseUrl = env.DATABASE_URL_TEST ?? env.DATABASE_URL;
 process.env.DATABASE_URL = databaseUrl;
 
 const client = postgres(databaseUrl, { max: 1 });
-const guardClient = postgres(databaseUrl, { max: 1 });
 const db = drizzle(client);
 
-const { countUnread, listRecent, markAllRead, notify } = await import('@/modules/notifications/service');
+const { countUnread, listRecent, markAllRead, notify } =
+  await import('@/modules/notifications/service');
 
 const ownerId = 'notify-owner';
 const otherId = 'notify-other';
@@ -43,13 +43,9 @@ describe('notifications', () => {
   afterAll(async () => {
     await client`delete from "user" where id in (${ownerId}, ${otherId})`;
     await client.end();
-    await guardClient.end();
   });
 
   it('creates, lists newest first with a limit, counts unread and marks only the owner read', async () => {
-    // ACCESS SHARE blocks TRUNCATE from auth-schema tests without blocking normal writes.
-    await guardClient.begin(async (guard) => {
-    await guard`lock table "user" in access share mode`;
     await resetUsers();
     await db.delete(notification).where(eq(notification.userId, ownerId));
     await db.delete(notification).where(eq(notification.userId, otherId));
@@ -70,6 +66,5 @@ describe('notifications', () => {
     expect(await markAllRead(ownerId)).toBe(3);
     expect(await countUnread(ownerId)).toBe(0);
     expect(await countUnread(otherId)).toBe(1);
-    });
   });
 });
