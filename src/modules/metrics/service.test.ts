@@ -2,11 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as PostsRepository from '@/modules/metrics/posts-repository';
 import type * as Repository from '@/modules/metrics/repository';
-import {
-  engagementRate,
-  getDashboard,
-  relativeChange,
-} from '@/modules/metrics/service';
+import { engagementRate, getDashboard, relativeChange } from '@/modules/metrics/service';
 
 type MetricValues = Repository.MetricValues;
 

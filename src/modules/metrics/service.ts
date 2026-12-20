@@ -151,10 +151,7 @@ function withRate(account: AccountSummary): AccountSummaryWithRate {
  * Dashboard data (RF-05): 5 KPIs against the previous range of the same length, daily series per
  * network with the day total, and one summary per account. Invalid params fall back to defaults.
  */
-export async function getDashboard(
-  userId: string,
-  input: unknown,
-): Promise<Result<DashboardData>> {
+export async function getDashboard(userId: string, input: unknown): Promise<Result<DashboardData>> {
   const { range, platforms } = parseDashboardParams(input);
   const current = await getLastDaysRange(userId, range);
   const previous = previousRange(current, range);
