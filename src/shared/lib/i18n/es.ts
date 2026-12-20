@@ -70,6 +70,7 @@ export const es = {
     showTable: 'Ver como tabla',
     hideTable: 'Ocultar tabla',
     legend: 'Red destacada',
+    seriesLegend: 'Serie destacada',
     date: 'Fecha',
   },
   syncStatus: {
@@ -129,6 +130,30 @@ export const es = {
     accountDetail: {
       title: 'Detalle de cuenta',
       placeholder: 'Las series y mejores publicaciones de esta cuenta aparecerán aquí.',
+      backToAccounts: 'Volver a cuentas',
+      profileLink: 'Ver perfil',
+      opensNewTab: '(se abre en una pestaña nueva)',
+      lastSync: (when: string) => `Última sincronización: ${when}`,
+      avatar: (name: string) => `Avatar de ${name}`,
+      followersChart: 'Seguidores por día',
+      reachChart: 'Impresiones y alcance por día',
+      engagementsChart: 'Interacciones por día',
+      followersSummary: (period: string, latest: string, trend: string) =>
+        `Seguidores por día, ${period}. Último valor: ${latest}. Tendencia: ${trend}.`,
+      reachSummary: (period: string, impressions: string, reach: string, trend: string) =>
+        `Impresiones y alcance por día, ${period}. Impresiones: ${impressions}. Alcance: ${reach}. Tendencia de impresiones: ${trend}.`,
+      engagementsSummary: (period: string, total: string, trend: string) =>
+        `Interacciones por día, ${period}. Total: ${total}. Tendencia: ${trend}.`,
+      topPosts: 'Mejores publicaciones',
+      topPostsHint: 'Las 5 publicaciones del periodo con mayor tasa de interacción.',
+      rate: 'Tasa de interacción',
+      viewOn: (platform: string) => `Ver en ${platform}`,
+      noCaption: 'Sin texto',
+      thumbnail: 'Miniatura de la publicación',
+      noPosts: 'No hay publicaciones en este periodo. Prueba con un rango más amplio.',
+      notFoundTitle: 'No encontramos esta cuenta',
+      notFoundDescription:
+        'La cuenta no existe o ya no está conectada. Revisa tus cuentas conectadas.',
     },
     posts: {
       title: 'Publicaciones',
