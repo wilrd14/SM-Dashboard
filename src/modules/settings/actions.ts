@@ -1,7 +1,8 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
+import { auth } from '@/modules/auth/auth';
 import { requireUser } from '@/modules/auth/session';
 import { appError } from '@/shared/lib/errors';
 import { err, type Result } from '@/shared/lib/result';
@@ -41,5 +42,10 @@ export async function deleteUserAction(input: unknown): Promise<Result<{ deleted
   if (!confirmEmail) {
     return err(appError('VALIDATION', 'El email de confirmación es obligatorio'));
   }
-  return deleteAccount(session.data.user.id, confirmEmail);
+  const result = await deleteAccount(session.data.user.id, confirmEmail);
+  if (result.ok) {
+    // Sessions already cascade with the user row; signing out also clears the session cookie.
+    await auth.api.signOut({ headers: await headers() });
+  }
+  return result;
 }
