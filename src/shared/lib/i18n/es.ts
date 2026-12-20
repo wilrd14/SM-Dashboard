@@ -38,6 +38,10 @@ export const es = {
     needs_reconnect: 'Requiere reconexión',
     error: 'Error',
   },
+  notifications: {
+    accountNeedsReauth: (handle: string, platform: string) =>
+      `La cuenta ${handle} de ${platform} requiere reconexión.`,
+  },
   actions: {
     cancel: 'Cancelar',
     confirm: 'Confirmar',

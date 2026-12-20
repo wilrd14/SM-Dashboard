@@ -71,7 +71,7 @@ describe('startConnect', () => {
     const url = new URL(result.data.authorizationUrl);
     expect(url.origin + url.pathname).toBe(redirectUriFor('mock'));
     expect(redirectUriFor('mock')).toBe('http://localhost:3000/api/connect/mock/callback');
-    expect(result.data.cookieValue).toMatch(/^v1:/);
+    expect(result.data.cookieValue).toMatch(/^v1\./);
   });
 
   it.each(['unknown', 'x'])('answers not_configured for %s', async (platform) => {

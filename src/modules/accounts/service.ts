@@ -1,6 +1,6 @@
 import { notify } from '@/modules/notifications/service';
 import { getProvider } from '@/modules/providers/registry';
-import { ProviderError, type Platform, type TokenSet } from '@/modules/providers/types';
+import { ProviderError, type TokenSet } from '@/modules/providers/types';
 import { decryptSecret, encryptSecret } from '@/shared/lib/crypto';
 import { appError, type ErrorCode } from '@/shared/lib/errors';
 import { es } from '@/shared/lib/i18n/es';
@@ -20,12 +20,6 @@ import type { EncryptedTokens, SocialAccountView, StoredTokens } from './types';
 export const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
 const ACCOUNTS_LINK = '/accounts';
-
-// shortcut: es.ts is outside T-012's allowed zones, so this notification text lives here
-// until T-013 or the orchestrator moves it.
-function needsReauthMessage(platform: Platform, handle: string): string {
-  return `La cuenta ${handle} de ${es.platforms[platform]} requiere reconexión.`;
-}
 
 /** Lists the user's social accounts without any token field. */
 export async function listAccounts(userId: string): Promise<SocialAccountView[]> {
@@ -97,7 +91,7 @@ export async function markNeedsReauth(accountId: string, reason: string): Promis
     await notify(
       account.userId,
       'account_needs_reauth',
-      needsReauthMessage(account.platform, account.handle),
+      es.notifications.accountNeedsReauth(account.handle, es.platforms[account.platform]),
       ACCOUNTS_LINK,
     );
   }

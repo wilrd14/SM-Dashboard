@@ -1,8 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 
 import type { Platform } from '@/modules/providers/types';
+import { getEnv } from '@/shared/config/env';
 import { constantTimeEqual } from '@/shared/lib/constant-time';
-import { decryptSecret, encryptSecret } from '@/shared/lib/crypto';
 import { logger } from '@/shared/lib/logger';
 
 import { oauthStatePayloadSchema } from './schemas';
@@ -48,17 +48,51 @@ export function createOAuthState(input: {
   };
 }
 
+/** HKDF label: the cookie key is derived from TOKEN_ENCRYPTION_KEY but never equals it. */
+export const OAUTH_STATE_KEY_INFO = 'oauth-state-v1';
+const SEAL_VERSION = 'v1';
+const IV_LENGTH = 12;
+const TAG_LENGTH = 16;
+
 /**
- * Seals the payload with AES-256-GCM (`shared/lib/crypto.ts`). GCM authenticates the value,
+ * Subkey for the state cookie, derived with HKDF-SHA256 so one key is not used for two jobs
+ * and no new environment variable is needed.
+ */
+function oauthStateKey(): Buffer {
+  const master = Buffer.from(getEnv().TOKEN_ENCRYPTION_KEY, 'base64');
+  return Buffer.from(hkdfSync('sha256', master, Buffer.alloc(0), OAUTH_STATE_KEY_INFO, 32));
+}
+
+/**
+ * Seals the payload with AES-256-GCM under the derived subkey. GCM authenticates the value,
  * so any change is rejected (signed), and it also keeps the PKCE verifier unreadable.
+ * Format: `v1.<iv>.<tag>.<cipher>` in base64url.
  */
 export function sealOAuthState(payload: OAuthStatePayload): string {
-  return encryptSecret(JSON.stringify(payload));
+  const iv = randomBytes(IV_LENGTH);
+  const cipher = createCipheriv('aes-256-gcm', oauthStateKey(), iv);
+  const sealed = Buffer.concat([cipher.update(JSON.stringify(payload), 'utf8'), cipher.final()]);
+  const parts = [iv, cipher.getAuthTag(), sealed].map((part) => part.toString('base64url'));
+  return [SEAL_VERSION, ...parts].join('.');
+}
+
+function openSealed(cookieValue: string): string {
+  const parts = cookieValue.split('.');
+  if (parts.length !== 4 || parts[0] !== SEAL_VERSION) {
+    throw new Error('Invalid OAuth state cookie');
+  }
+  const [iv, tag, sealed] = parts.slice(1).map((part) => Buffer.from(part, 'base64url'));
+  if (!iv || !tag || !sealed || iv.length !== IV_LENGTH || tag.length !== TAG_LENGTH) {
+    throw new Error('Invalid OAuth state cookie');
+  }
+  const decipher = createDecipheriv('aes-256-gcm', oauthStateKey(), iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(sealed), decipher.final()]).toString('utf8');
 }
 
 function unseal(cookieValue: string): OAuthStatePayload | undefined {
   try {
-    const parsed = oauthStatePayloadSchema.safeParse(JSON.parse(decryptSecret(cookieValue)));
+    const parsed = oauthStatePayloadSchema.safeParse(JSON.parse(openSealed(cookieValue)));
     return parsed.success ? parsed.data : undefined;
   } catch (error) {
     logger.warn('OAuth state cookie could not be opened', { reason: (error as Error).message });

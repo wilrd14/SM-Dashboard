@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { decryptSecret, encryptSecret } from '@/shared/lib/crypto';
+
 import {
   createOAuthState,
   OAUTH_STATE_TTL_SECONDS,
@@ -65,6 +67,29 @@ describe('oauth state cookie', () => {
       ...override,
     };
     expect(verifyOAuthState(input)).toBeUndefined();
+  });
+
+  it('seals with a key derived from TOKEN_ENCRYPTION_KEY, not with the key itself', () => {
+    const { payload, cookieValue } = sealed();
+    expect(cookieValue).toMatch(/^v1\.[\w-]+\.[\w-]+\.[\w-]+$/);
+    expect(() => decryptSecret(cookieValue.replaceAll('.', ':'))).toThrow();
+
+    const withMasterKey = encryptSecret(JSON.stringify(payload));
+    const input = { state: payload.state, platform: 'mock' as const, userId: 'user-1', now };
+    expect(verifyOAuthState({ ...input, cookieValue: withMasterKey })).toBeUndefined();
+    expect(
+      verifyOAuthState({ ...input, cookieValue: withMasterKey.replaceAll(':', '.') }),
+    ).toBeUndefined();
+  });
+
+  it('rejects a sealed cookie with any byte changed', () => {
+    const { payload, cookieValue } = sealed();
+    const parts = cookieValue.split('.');
+    const body = parts[3] ?? '';
+    parts[3] = `${body.slice(0, -1)}${body.endsWith('A') ? 'B' : 'A'}`;
+    const input = { state: payload.state, platform: 'mock' as const, userId: 'user-1', now };
+    expect(verifyOAuthState({ ...input, cookieValue })).toEqual(payload);
+    expect(verifyOAuthState({ ...input, cookieValue: parts.join('.') })).toBeUndefined();
   });
 
   it('uses a short-lived httpOnly Lax cookie, secure only over https', () => {
