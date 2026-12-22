@@ -107,9 +107,16 @@ describe('a 429 asking to wait one hour', () => {
     await cron;
   });
 
-  it('is not retried before that hour', () => {
+  it('ends as RATE_LIMITED without waiting or trying again', async () => {
+    await vi.waitFor(
+      async () =>
+        expect(await syncRuns(limitedId)).toMatchObject([
+          { status: 'error', error_code: 'RATE_LIMITED' },
+        ]),
+      { timeout: 2000 },
+    );
+    expect(sleeps).toEqual([]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(sleeps.every((ms) => ms >= HOUR)).toBe(true);
   });
 
   it('does not hold back the other accounts', async () => {
