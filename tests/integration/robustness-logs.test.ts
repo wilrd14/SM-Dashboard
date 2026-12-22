@@ -136,15 +136,13 @@ describe('a post the database rejects', () => {
     expect(await syncRuns(accountId)).toHaveLength(1);
   });
 
-  // DEFECT (high, RNF-08): Drizzle puts the query parameters in the error message and that
-  // message is logged as `reason`, so a failed insert writes the captions to the logs.
-  it.fails('does not write the caption to the logs', () => {
+  // Drizzle puts the query parameters in the error message.
+  it('does not write the caption to the logs', () => {
     expect(leaked(logs)).toEqual([]);
   });
 
-  // DEFECT (medium, RF-04): that message carries the NUL into `sync_run.error_message`, so
-  // closing the run fails too. It stays in `running` and the owner gets no notification.
-  it.fails('closes the run as error', async () => {
+  // That message carries the NUL, which `sync_run.error_message` cannot hold either.
+  it('closes the run as error', async () => {
     expect(await syncRuns(accountId)).toMatchObject([{ status: 'error' }]);
   });
 });

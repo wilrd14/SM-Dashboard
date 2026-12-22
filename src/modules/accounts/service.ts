@@ -4,7 +4,7 @@ import { ProviderError, type TokenSet } from '@/modules/providers/types';
 import { decryptSecret, encryptSecret } from '@/shared/lib/crypto';
 import { appError, type ErrorCode } from '@/shared/lib/errors';
 import { es } from '@/shared/lib/i18n/es';
-import { logger } from '@/shared/lib/logger';
+import { errorReason, logger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
 
 import {
@@ -115,7 +115,7 @@ async function refreshFailed(accountId: string, error: unknown): Promise<Result<
   }
   logger.error('Unexpected token refresh failure', {
     accountId,
-    reason: (error as Error).message,
+    reason: errorReason(error),
   });
   return err(appError('INTERNAL', 'Token refresh failed'));
 }

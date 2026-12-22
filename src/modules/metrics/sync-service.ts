@@ -4,7 +4,7 @@ import { getProvider } from '@/modules/providers/registry';
 import { ProviderError, type ExternalPostData } from '@/modules/providers/types';
 import { appError, type ErrorCode } from '@/shared/lib/errors';
 import { es } from '@/shared/lib/i18n/es';
-import { logger } from '@/shared/lib/logger';
+import { errorReason, logger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
 
 import {
@@ -106,7 +106,7 @@ function failureOf(error: unknown): SyncFailure {
   if (error instanceof ProviderError) {
     return new SyncFailure(providerErrorCode(error), error.message);
   }
-  return new SyncFailure('INTERNAL', (error as Error).message);
+  return new SyncFailure('INTERNAL', errorReason(error));
 }
 
 async function reportFailure(target: SyncTarget, failure: SyncFailure): Promise<void> {
@@ -191,7 +191,7 @@ export async function runScheduledSync(now: Date = new Date()): Promise<Schedule
       summary.failed += 1;
       logger.error('Scheduled sync of an account crashed', {
         accountId,
-        reason: (error as Error).message,
+        reason: errorReason(error),
       });
     }
   }
