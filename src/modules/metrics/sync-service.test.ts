@@ -3,17 +3,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockProvider } from '@/modules/providers/mock';
 import { ProviderError, type SocialProvider } from '@/modules/providers/types';
 
+import type * as DataRepository from './sync-data-repository';
 import type * as WriteRepository from './write-repository';
 
 const repo = vi.hoisted(() => ({
   claimManualSync: vi.fn<typeof WriteRepository.claimManualSync>(),
+  closeStaleSyncRuns: vi.fn<typeof WriteRepository.closeStaleSyncRuns>(),
   findSyncTarget: vi.fn<typeof WriteRepository.findSyncTarget>(),
   finishSyncRun: vi.fn<typeof WriteRepository.finishSyncRun>(),
+  isRunOpen: vi.fn<typeof WriteRepository.isRunOpen>(),
   listAccountsDueForSync: vi.fn<typeof WriteRepository.listAccountsDueForSync>(),
-  markSynced: vi.fn<typeof WriteRepository.markSynced>(),
+  markSynced: vi.fn<typeof DataRepository.markSynced>(),
+  releaseManualSync: vi.fn<typeof WriteRepository.releaseManualSync>(),
   startSyncRun: vi.fn<typeof WriteRepository.startSyncRun>(),
-  upsertDailyMetrics: vi.fn<typeof WriteRepository.upsertDailyMetrics>(),
-  upsertPostsWithSnapshots: vi.fn<typeof WriteRepository.upsertPostsWithSnapshots>(),
+  upsertDailyMetrics: vi.fn<typeof DataRepository.upsertDailyMetrics>(),
+  upsertPostsWithSnapshots: vi.fn<typeof DataRepository.upsertPostsWithSnapshots>(),
 }));
 const accounts = vi.hoisted(() => ({
   getValidTokens: vi.fn(),
@@ -25,9 +29,13 @@ const notifications = vi.hoisted(() => ({ notify: vi.fn() }));
 const registry = vi.hoisted(() => ({ provider: undefined as SocialProvider | undefined }));
 
 vi.mock('./write-repository', () => repo);
+vi.mock('./sync-data-repository', () => repo);
 vi.mock('@/modules/accounts/service', () => accounts);
 vi.mock('@/modules/notifications/service', () => notifications);
-vi.mock('@/modules/providers/registry', () => ({ getProvider: () => registry.provider }));
+vi.mock('@/modules/providers/registry', () => ({
+  getProvider: () => registry.provider,
+  listProviders: () => [registry.provider],
+}));
 
 process.env.DATABASE_URL ??= 'postgresql://sm_dashboard:sm_dashboard@localhost:5432/sm_dashboard';
 process.env.APP_URL ??= 'http://localhost:3000';
@@ -53,7 +61,8 @@ beforeEach(() => {
     handle: 'demo',
     lastSyncedAt: null,
   });
-  repo.startSyncRun.mockResolvedValue('run-1');
+  repo.startSyncRun.mockResolvedValue({ runId: 'run-1', opened: true });
+  repo.isRunOpen.mockResolvedValue(true);
   accounts.getValidTokens.mockResolvedValue({ ok: true, data: TOKENS });
 });
 
@@ -81,7 +90,7 @@ describe('syncAccount', () => {
     });
     await syncAccount(ACCOUNT_ID, 'cron', NOW);
     expect(fetchDailyMetrics.mock.calls[1]?.slice(2)).toEqual(['2026-12-14', '2026-12-20']);
-    expect(repo.markSynced).toHaveBeenCalledWith(ACCOUNT_ID, NOW);
+    expect(repo.markSynced).toHaveBeenCalledWith(ACCOUNT_ID, 'run-1', NOW);
     fetchDailyMetrics.mockRestore();
   });
 
@@ -90,6 +99,17 @@ describe('syncAccount', () => {
     const result = await syncAccount(ACCOUNT_ID, 'cron', NOW);
     expect(!result.ok && result.error.code).toBe('NOT_FOUND');
     expect(repo.startSyncRun).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when another run covers the request', async () => {
+    repo.startSyncRun.mockResolvedValueOnce({ runId: 'other-run', opened: false });
+    expect(await syncAccount(ACCOUNT_ID, 'cron', NOW)).toEqual({
+      ok: true,
+      data: { runId: 'other-run', skipped: true },
+    });
+    expect(accounts.getValidTokens).not.toHaveBeenCalled();
+    expect(repo.finishSyncRun).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('fails the run with the token error code and notifies', async () => {
@@ -121,8 +141,23 @@ describe('syncAccount', () => {
     };
     const result = await syncAccount(ACCOUNT_ID, 'cron', NOW);
     expect(!result.ok && result.error.code).toBe('PROVIDER_AUTH');
-    expect(accounts.markNeedsReauth).toHaveBeenCalledWith(ACCOUNT_ID, 'token revoked');
+    expect(accounts.markNeedsReauth).toHaveBeenCalledWith(
+      ACCOUNT_ID,
+      'token revoked',
+      TOKENS.accessToken,
+    );
     expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('still closes the run when the owner cannot be notified', async () => {
+    repo.upsertDailyMetrics.mockRejectedValueOnce(new Error('deadlock'));
+    notifications.notify.mockRejectedValueOnce(new Error('insert failed'));
+    await expect(syncAccount(ACCOUNT_ID, 'cron', NOW)).rejects.toThrow('insert failed');
+    expect(repo.finishSyncRun).toHaveBeenCalledWith('run-1', {
+      status: 'error',
+      errorCode: 'INTERNAL',
+      errorMessage: 'Error',
+    });
   });
 
   it('maps an unexpected error to INTERNAL', async () => {
@@ -137,10 +172,15 @@ describe('runScheduledSync', () => {
   it('asks for accounts not synced in 6 h, at most 25, and survives a crash', async () => {
     repo.listAccountsDueForSync.mockResolvedValue(['a', 'b', 'c']);
     repo.findSyncTarget.mockRejectedValueOnce(new Error('connection reset'));
+    repo.startSyncRun.mockResolvedValueOnce({ runId: 'other-run', opened: false });
     const summary = await runScheduledSync(NOW);
 
-    expect(repo.listAccountsDueForSync).toHaveBeenCalledWith(new Date('2026-12-20T04:00:00Z'), 25);
-    expect(summary).toEqual({ processed: 3, succeeded: 2, failed: 1 });
+    expect(repo.listAccountsDueForSync).toHaveBeenCalledWith(
+      new Date('2026-12-20T04:00:00Z'),
+      25,
+      [],
+    );
+    expect(summary).toEqual({ processed: 3, succeeded: 1, skipped: 1, failed: 1 });
   });
 });
 
@@ -165,6 +205,6 @@ describe('requestManualSync', () => {
       ok: true,
       data: { runId: 'run-1' },
     });
-    expect(repo.startSyncRun).toHaveBeenCalledWith(ACCOUNT_ID, 'manual');
+    expect(repo.startSyncRun).toHaveBeenCalledWith(ACCOUNT_ID, 'manual', NOW);
   });
 });

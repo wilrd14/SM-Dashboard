@@ -2,6 +2,8 @@ import { ProviderError } from './types';
 
 const TIMEOUT_MS = 15_000;
 const MAX_ATTEMPTS = 3;
+/** Longest Retry-After waited in place: accounts sync one by one, so a wait delays all the rest. */
+const MAX_RETRY_AFTER_SECONDS = 10;
 
 export type HttpOptions = {
   fetchImpl?: typeof fetch;
@@ -49,12 +51,44 @@ function kindForStatus(status: number): ProviderError['kind'] {
   return 'permanent';
 }
 
+// Text codes kept from an error body. Any other text is dropped, so add here the codes a new
+// adapter needs to diagnose its failures.
+const KNOWN_CODES = [
+  // OAuth 2.0, https://www.rfc-editor.org/rfc/rfc6749#section-5.2 and rfc6750#section-3.1
+  'invalid_request|invalid_client|invalid_grant|unauthorized_client|unsupported_grant_type',
+  'invalid_scope|invalid_token|insufficient_scope',
+  // Meta, https://developers.facebook.com/docs/graph-api/guides/error-handling
+  'OAuthException',
+  // Google, https://cloud.google.com/apis/design/errors#handling_errors
+  'INVALID_ARGUMENT|FAILED_PRECONDITION|UNAUTHENTICATED|PERMISSION_DENIED|NOT_FOUND',
+  'RESOURCE_EXHAUSTED|INTERNAL|UNAVAILABLE',
+  // Google OAuth, https://developers.google.com/identity/protocols/oauth2/web-server
+  'redirect_uri_mismatch|deleted_client',
+  // Google, https://developers.google.com/youtube/v3/docs/core_errors
+  'quotaExceeded|rateLimitExceeded|userRateLimitExceeded|dailyLimitExceeded',
+  'concurrentLimitExceeded|limitExceeded|servingLimitExceeded|variableTermLimitExceeded',
+  'dailyLimitExceededUnreg',
+  'accessNotConfigured|insufficientPermissions|forbidden|authError',
+  // YouTube, https://developers.google.com/youtube/v3/docs/errors
+  'youtubeSignupRequired|playlistNotFound|channelClosed|channelSuspended',
+  'authenticatedUserAccountClosed|authenticatedUserAccountSuspended',
+  // Google ErrorInfo, https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto
+  'RATE_LIMIT_EXCEEDED|SERVICE_DISABLED|ACCESS_TOKEN_SCOPE_INSUFFICIENT',
+  'CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED',
+].join('|');
+const ERROR_CODES = new RegExp(
+  `"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\\s*:\\s*(?:"(?:${KNOWN_CODES})"|\\d{1,9}\\b)`,
+  'g',
+);
+
+/** Status and error codes only: the rest of the body can repeat the token or a post's text. */
 async function readErrorMessage(response: Response): Promise<string> {
+  const status = `HTTP ${response.status}`;
   try {
-    const text = await response.text();
-    return text.slice(0, 200) || response.statusText || `HTTP ${response.status}`;
+    const codes = (await response.text()).match(ERROR_CODES) ?? [];
+    return [status, ...codes.slice(0, 5).map((code) => code.replace(/["\s]/g, ''))].join(' ');
   } catch {
-    return response.statusText || `HTTP ${response.status}`;
+    return status;
   }
 }
 
@@ -69,7 +103,8 @@ function isAbort(error: unknown): boolean {
 
 /**
  * fetch wrapper: 15 s timeout, up to 3 attempts on 429/5xx and network failures,
- * respects Retry-After, and converts failures into ProviderError.
+ * respects Retry-After, and converts failures into ProviderError. A Retry-After over 10 s is
+ * not waited: it fails at once with `retryAfterSeconds`.
  */
 export async function providerFetch(
   input: string | URL,
@@ -115,7 +150,8 @@ export async function providerFetch(
       retryAfterSeconds: retryAfter,
     });
 
-    if (!retryable || attempt === MAX_ATTEMPTS) {
+    const waitTooLong = retryAfter !== undefined && retryAfter > MAX_RETRY_AFTER_SECONDS;
+    if (!retryable || waitTooLong || attempt === MAX_ATTEMPTS) {
       throw lastError;
     }
     await sleep(backoffMs(attempt, retryAfter));

@@ -4,7 +4,7 @@ import { checkAccessRequest } from '@/modules/auth/access-gate';
 import { resolveAuthConfig, type AuthConfig } from '@/modules/auth/config';
 import { getEnv } from '@/shared/config/env';
 import { es } from '@/shared/lib/i18n/es';
-import { logger } from '@/shared/lib/logger';
+import { errorReason, logger } from '@/shared/lib/logger';
 
 function textResponse(body: string, status: number): NextResponse {
   return new NextResponse(body, {
@@ -33,7 +33,7 @@ export async function proxy(request: NextRequest) {
       return textResponse(es.auth.unauthorized, 401);
     }
   } catch (error) {
-    logger.error('Access check failed', { reason: (error as Error).message });
+    logger.error('Access check failed', { reason: errorReason(error) });
     return textResponse(es.auth.unauthorized, 401);
   }
   return NextResponse.next();

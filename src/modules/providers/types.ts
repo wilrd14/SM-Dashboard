@@ -25,6 +25,12 @@ export interface ExternalProfile {
   profileUrl: string;
 }
 
+/** An account the user authorized, with the tokens that read it. */
+export interface AuthorizedAccount {
+  tokens: TokenSet;
+  profile: ExternalProfile;
+}
+
 export interface DailyAccountMetrics {
   date: string;
   followers?: number;
@@ -55,14 +61,18 @@ export interface ExternalPostData {
 export interface SocialProvider {
   platform: Platform;
   capabilities: ProviderCapabilities;
+  /** Least time between scheduled syncs, for networks that need more than the usual 6 h. */
+  minSyncIntervalMs?: number;
   isConfigured(): boolean;
   getAuthorizationUrl(p: { state: string; redirectUri: string; codeVerifier: string }): string;
+  /** Returns every account the user authorized: one login can cover several pages. */
   exchangeCode(p: {
     code: string;
     redirectUri: string;
     codeVerifier: string;
-  }): Promise<{ tokens: TokenSet; profile: ExternalProfile }>;
+  }): Promise<AuthorizedAccount[]>;
   refreshTokens(tokens: TokenSet): Promise<TokenSet>;
+  /** `to` is the UTC day the sync started: totals that have no history are dated on it. */
   fetchDailyMetrics(
     tokens: TokenSet,
     externalId: string,

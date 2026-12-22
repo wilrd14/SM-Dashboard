@@ -4,7 +4,7 @@ import { runScheduledSync } from '@/modules/metrics/sync-service';
 import { getEnv } from '@/shared/config/env';
 import { constantTimeEqual } from '@/shared/lib/constant-time';
 import { appError, httpStatusFor } from '@/shared/lib/errors';
-import { logger } from '@/shared/lib/logger';
+import { errorReason, logger } from '@/shared/lib/logger';
 
 /**
  * Scheduled metrics sync (RF-04). Requires `Authorization: Bearer <CRON_SECRET>`, compared in
@@ -19,7 +19,7 @@ async function handle(request: Request): Promise<NextResponse> {
   try {
     return NextResponse.json(await runScheduledSync());
   } catch (cause) {
-    logger.error('Scheduled sync failed', { reason: (cause as Error).message });
+    logger.error('Scheduled sync failed', { reason: errorReason(cause) });
     const error = appError('INTERNAL', 'Scheduled sync failed');
     return NextResponse.json({ error }, { status: httpStatusFor(error.code) });
   }

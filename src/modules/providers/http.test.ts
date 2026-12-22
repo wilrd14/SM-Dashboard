@@ -38,6 +38,24 @@ describe('providerFetch', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it('waits a Retry-After of 10 s but fails at once on a longer one', async () => {
+    const sleep = vi.fn(async () => undefined);
+    const short = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(429, 'slow', { 'retry-after': '10' }))
+      .mockResolvedValueOnce(jsonResponse(200, 'ok'));
+    await providerFetch('https://example.com', {}, { fetchImpl: short, sleep });
+    expect(sleep).toHaveBeenCalledWith(10_000);
+
+    sleep.mockClear();
+    const long = vi.fn(async () => jsonResponse(429, 'slow', { 'retry-after': '11' }));
+    await expect(
+      providerFetch('https://example.com', {}, { fetchImpl: long, sleep }),
+    ).rejects.toMatchObject({ kind: 'rate_limited', retryAfterSeconds: 11 });
+    expect(long).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
   it('retries 503 up to 3 attempts and then throws temporary', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(503, 'unavailable'));
     const sleep = vi.fn(async () => undefined);
@@ -59,6 +77,49 @@ describe('providerFetch', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the error codes of the body but not its text', async () => {
+    const body = JSON.stringify({
+      error: {
+        message: 'Malformed access token EAAB12secret on "my caption"',
+        type: 'OAuthException',
+        code: 190,
+        reason: 'EAAB12secret',
+      },
+    });
+    const fetchImpl = vi.fn(async () => jsonResponse(400, body));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      kind: 'permanent',
+      message: 'HTTP 400 type:OAuthException code:190',
+    });
+  });
+
+  it('drops free words and tokens made only of letters under any code key', async () => {
+    const keys = ['error', 'type', 'code', 'error_subcode', 'status', 'reason', 'serviceErrorCode'];
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(400, JSON.stringify(keys.map((key) => ({ [key]: 'SecretWord' })))),
+    );
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      message: 'HTTP 400',
+    });
+  });
+
+  it('keeps the known codes of each network', async () => {
+    const body = '{"error": "invalid_grant", "status": "PERMISSION_DENIED", "code": 65600}';
+    const fetchImpl = vi.fn(async () => jsonResponse(400, body));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      message: 'HTTP 400 error:invalid_grant status:PERMISSION_DENIED code:65600',
+    });
+  });
+
+  it('keeps the reasons Google gives for a 403', async () => {
+    const reasons = ['quotaExceeded', 'accessNotConfigured', 'SERVICE_DISABLED', 'my caption'];
+    const body = JSON.stringify(reasons.map((reason) => ({ reason })));
+    const fetchImpl = vi.fn(async () => jsonResponse(403, body));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      message: 'HTTP 403 reason:quotaExceeded reason:accessNotConfigured reason:SERVICE_DISABLED',
+    });
+  });
+
   it('maps a timeout to kind temporary', async () => {
     const fetchImpl = vi.fn((_input: string | URL | Request, init?: RequestInit) => {
       return new Promise<Response>((_resolve, reject) => {
@@ -71,7 +132,11 @@ describe('providerFetch', () => {
     });
 
     await expect(
-      providerFetch('https://example.com', {}, { fetchImpl, timeoutMs: 5, sleep: async () => undefined }),
+      providerFetch(
+        'https://example.com',
+        {},
+        { fetchImpl, timeoutMs: 5, sleep: async () => undefined },
+      ),
     ).rejects.toBeInstanceOf(ProviderError);
 
     try {

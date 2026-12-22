@@ -1,0 +1,55 @@
+{
+  "kind": "youtube#videoListResponse",
+  "items": [
+    {
+      "id": "video-0001",
+      "snippet": {
+        "title": "Vídeo con estadísticas",
+        "publishedAt": "2026-03-20T10:00:00Z",
+        "liveBroadcastContent": "none",
+        "thumbnails": {
+          "default": { "url": "https://example.com/v1-120.jpg", "width": 120, "height": 90 },
+          "medium": { "url": "https://example.com/v1-320.jpg", "width": 320, "height": 180 }
+        }
+      },
+      "status": { "privacyStatus": "public" },
+      "statistics": {
+        "viewCount": "1500",
+        "likeCount": "120",
+        "favoriteCount": "0",
+        "commentCount": "0"
+      }
+    },
+    {
+      "id": "video-0002",
+      "snippet": {
+        "title": "Vídeo con estadísticas ocultas",
+        "publishedAt": "2026-03-10T10:00:00Z",
+        "liveBroadcastContent": "none",
+        "thumbnails": {}
+      },
+      "status": { "privacyStatus": "unlisted" },
+      "statistics": { "viewCount": "30", "favoriteCount": "0" }
+    },
+    {
+      "id": "video-0003",
+      "snippet": {
+        "title": "Vídeo privado",
+        "publishedAt": "2026-03-01T00:00:00Z",
+        "liveBroadcastContent": "none"
+      },
+      "status": { "privacyStatus": "private" },
+      "statistics": { "viewCount": "0" }
+    },
+    {
+      "id": "video-0004",
+      "snippet": {
+        "title": "Estreno programado",
+        "publishedAt": "2026-03-19T10:00:00Z",
+        "liveBroadcastContent": "upcoming"
+      },
+      "status": { "privacyStatus": "public" },
+      "statistics": { "viewCount": "0" }
+    }
+  ]
+}
