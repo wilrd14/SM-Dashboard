@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { linkedinProvider } from '.';
 import { LINKEDIN_VERSION } from './api';
 import acls2 from './__fixtures__/acls-page-2.json';
 import errors from './__fixtures__/errors.json';
+import organizations from './__fixtures__/organizations.json';
 import token from './__fixtures__/token.json';
 import { calls, callsTo, env, failure, reply, setupFakeLinkedIn, TOKENS } from './test-helpers';
 
@@ -165,6 +166,40 @@ describe('OAuth', () => {
   it('keeps reading roles that come without role or state', async () => {
     reply('acls', { body: { elements: [{ organization: 'urn:li:organization:1002' }] } });
     expect((await exchange()).map((account) => account.profile.externalId)).toEqual(['1002']);
+  });
+
+  describe('with two administered organizations', () => {
+    const forbidden = { status: 403, body: errors.forbidden };
+
+    beforeEach(() => {
+      const elements = ['1001', '1002'].map((id) => ({
+        organization: `urn:li:organization:${id}`,
+      }));
+      reply('acls', { body: { elements } });
+    });
+
+    it('leaves out the one it cannot read and connects the other', async () => {
+      reply('organization', forbidden, { body: organizations['1002'] });
+      expect((await exchange()).map((account) => account.profile.externalId)).toEqual(['1002']);
+    });
+
+    it.each([
+      ['every one is forbidden', forbidden],
+      ['the other one was deleted', { status: 404, body: errors.notFound }],
+    ])('passes on the 403 when %s', async (_name, second) => {
+      reply('organization', forbidden, second);
+      expect(await failure(exchange())).toMatchObject({ kind: 'permanent', status: 403 });
+    });
+
+    it.each([
+      ['unauthorized', 401, 'auth'],
+      ['rateLimit', 429, 'rate_limited'],
+      ['serverError', 500, 'temporary'],
+    ] as const)('passes on %s (%i) instead of leaving it out', async (name, status, kind) => {
+      const answer = { status, body: errors[name], headers: { 'retry-after': '0' } };
+      reply('organization', { body: organizations['1001'] }, answer);
+      expect(await failure(exchange())).toMatchObject({ kind, status });
+    });
   });
 
   it('stops when a page of roles comes back empty', async () => {

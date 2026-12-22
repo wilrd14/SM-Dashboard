@@ -1,3 +1,5 @@
+import { logger } from '@/shared/lib/logger';
+
 import { ProviderError, type ExternalProfile } from '../types';
 import { apiGet, encoded, hasNextPage, organizationUrn } from './api';
 import { aclPageSchema, networkSizeSchema, organizationSchema } from './schemas';
@@ -47,9 +49,11 @@ async function fetchOrganization(accessToken: string, id: string) {
   try {
     return await apiGet(`${ORGANIZATIONS_PATH}/${id}`, '', accessToken, organizationSchema);
   } catch (error) {
-    // A page deleted since the role was granted is left out instead of blocking the others.
-    if (error instanceof ProviderError && error.status === 404) {
-      return undefined;
+    // A page deleted since the role was granted, or that this login cannot read, is left out
+    // instead of blocking the others.
+    if (error instanceof ProviderError && (error.status === 404 || error.status === 403)) {
+      logger.warn('LinkedIn organization left out', { reason: error.message });
+      return error;
     }
     throw error;
   }
@@ -60,9 +64,11 @@ async function fetchOrganization(accessToken: string, id: string) {
 // https://learn.microsoft.com/en-us/linkedin/marketing/increasing-access
 export async function fetchAdministeredProfiles(accessToken: string): Promise<ExternalProfile[]> {
   const profiles: ExternalProfile[] = [];
+  let forbidden: ProviderError | undefined;
   for (const id of await fetchAdministeredIds(accessToken)) {
     const organization = await fetchOrganization(accessToken, id);
-    if (!organization) {
+    if (organization instanceof ProviderError) {
+      forbidden = organization.status === 403 ? organization : forbidden;
       continue;
     }
     const displayName = organization.localizedName || organization.vanityName || id;
@@ -75,6 +81,10 @@ export async function fetchAdministeredProfiles(accessToken: string): Promise<Ex
       // https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api
       profileUrl: `https://www.linkedin.com/company/${organization.vanityName || id}`,
     });
+  }
+  // With nothing left to connect, the 403 explains why better than an empty list.
+  if (forbidden && profiles.length === 0) {
+    throw forbidden;
   }
   return profiles;
 }
