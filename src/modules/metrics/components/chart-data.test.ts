@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  activeHighlight,
   chartPlatforms,
   defaultHighlight,
   hasChartData,
@@ -89,6 +90,24 @@ describe('defaultHighlight', () => {
   it('ignores networks that are not on the chart', () => {
     const accounts = [{ platform: 'youtube' as const, followers: 900 }];
     expect(defaultHighlight(accounts, ['x'])).toBe('x');
+  });
+});
+
+describe('activeHighlight', () => {
+  const accounts = [
+    { platform: 'tiktok' as const, followers: 50 },
+    { platform: 'youtube' as const, followers: 7 },
+  ];
+
+  it('picks the default again for every metric until the user chooses', () => {
+    expect(activeHighlight(null, accounts, ['youtube'])).toBe('youtube');
+    expect(activeHighlight(null, accounts, ['tiktok', 'youtube'])).toBe('tiktok');
+    expect(activeHighlight(null, accounts, [])).toBeNull();
+  });
+
+  it('keeps the choice of the user only while that network is charted', () => {
+    expect(activeHighlight('youtube', accounts, ['tiktok', 'youtube'])).toBe('youtube');
+    expect(activeHighlight('tiktok', accounts, ['youtube'])).toBe('youtube');
   });
 });
 

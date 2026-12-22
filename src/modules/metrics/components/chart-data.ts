@@ -55,6 +55,15 @@ export function defaultHighlight(
   return best;
 }
 
+/** The network the user chose while it is charted; otherwise the default one. */
+export function activeHighlight(
+  chosen: Platform | null,
+  accounts: { platform: Platform; followers: number | null }[],
+  platforms: Platform[],
+): Platform | null {
+  return chosen && platforms.includes(chosen) ? chosen : defaultHighlight(accounts, platforms);
+}
+
 const FLAT_THRESHOLD = 0.05;
 
 /** Trend for the chart's text summary: second half of the range against the first (±5 % = flat). */

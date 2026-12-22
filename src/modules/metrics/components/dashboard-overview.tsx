@@ -3,9 +3,9 @@
 import { useState } from 'react';
 
 import {
+  activeHighlight,
   chartPlatforms,
   CHART_METRICS,
-  defaultHighlight,
   toChartRows,
   trendOf,
   type ChartMetric,
@@ -21,6 +21,7 @@ import type { DashboardData } from '@/modules/metrics/types';
 import { es } from '@/shared/lib/i18n/es';
 import { LineChart } from '@/shared/ui/chart/line-chart';
 import { KpiStrip, type KpiCell } from '@/shared/ui/kpi-strip/kpi-strip';
+import type { Platform } from '@/shared/ui/platform-icon';
 
 type DashboardOverviewProps = Pick<DashboardData, 'kpis' | 'series' | 'accounts' | 'range'> & {
   period: string;
@@ -65,12 +66,8 @@ export function DashboardOverview({
 }: DashboardOverviewProps) {
   const [metric, setMetric] = useState<ChartMetric>(DEFAULT_METRIC);
   const platforms = chartPlatforms(series, metric);
-  const [highlighted, setHighlighted] = useState(() => defaultHighlight(accounts, platforms));
-  // A network filter can drop the highlighted network; fall back to the default one.
-  const activeHighlight =
-    highlighted && platforms.includes(highlighted)
-      ? highlighted
-      : defaultHighlight(accounts, platforms);
+  // Kept as chosen, so it is highlighted again on returning to a metric where it has data.
+  const [chosen, setChosen] = useState<Platform | null>(null);
 
   const label = es.metrics[metric].label;
   const total = kpis[metric].value;
@@ -109,8 +106,8 @@ export function DashboardOverview({
             label: es.platforms[platform],
             color: `var(--platform-${platform})`,
           }))}
-          highlighted={activeHighlight}
-          onHighlight={(key) => setHighlighted(platforms.find((item) => item === key) ?? null)}
+          highlighted={activeHighlight(chosen, accounts, platforms)}
+          onHighlight={(key) => setChosen(platforms.find((item) => item === key) ?? null)}
           formatX={formatDay}
           formatValue={formatCompact}
           formatExact={formatExact}
