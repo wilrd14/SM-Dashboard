@@ -25,9 +25,10 @@ export function toChartRows(
   });
 }
 
-/** Networks that appear in the series, in the canonical order. */
-export function chartPlatforms(series: DashboardSeriesDay[]): Platform[] {
-  const present = new Set(series.flatMap((day) => day.platforms.map((item) => item.platform)));
+/** Networks with data in the chosen metric, in the canonical order. */
+export function chartPlatforms(series: DashboardSeriesDay[], metric: ChartMetric): Platform[] {
+  const reported = series.flatMap((day) => day.platforms.filter((item) => item[metric] !== null));
+  const present = new Set(reported.map((item) => item.platform));
   return PLATFORMS.filter((platform) => present.has(platform));
 }
 
@@ -52,6 +53,15 @@ export function defaultHighlight(
     if (total > bestTotal) [best, bestTotal] = [platform, total];
   }
   return best;
+}
+
+/** The network the user chose while it is charted; otherwise the default one. */
+export function activeHighlight(
+  chosen: Platform | null,
+  accounts: { platform: Platform; followers: number | null }[],
+  platforms: Platform[],
+): Platform | null {
+  return chosen && platforms.includes(chosen) ? chosen : defaultHighlight(accounts, platforms);
 }
 
 const FLAT_THRESHOLD = 0.05;
