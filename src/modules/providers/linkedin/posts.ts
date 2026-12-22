@@ -1,5 +1,5 @@
 import type { ExternalPostData } from '../types';
-import { apiGet, encoded, hasNextPage, organizationUrn } from './api';
+import { apiGet, encoded, hasNextPage, optionalData, organizationUrn } from './api';
 import { postsPageSchema, shareStatisticsSchema, type Post } from './schemas';
 
 // Maximum count is 100: https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api
@@ -94,8 +94,16 @@ async function fetchPostStats(
   for (const [param, pattern] of groups) {
     const ids = posts.map((post) => post.id).filter((id) => pattern.test(id));
     for (let i = 0; i < ids.length; i += STATS_BATCH) {
-      const query = statsQuery(urn, param, ids.slice(i, i + STATS_BATCH));
-      const result = await apiGet(SHARE_STATISTICS_PATH, query, accessToken, shareStatisticsSchema);
+      const batch = ids.slice(i, i + STATS_BATCH);
+      const query = statsQuery(urn, param, batch);
+      const result = await optionalData(
+        apiGet(SHARE_STATISTICS_PATH, query, accessToken, shareStatisticsSchema),
+      );
+      if (!result) {
+        // Unknown, not 0: these posts go without metrics.
+        batch.forEach((id) => stats.delete(id));
+        continue;
+      }
       for (const element of result.elements) {
         const id = element.share ?? element.ugcPost;
         if (!id || !stats.has(id)) {

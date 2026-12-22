@@ -162,6 +162,20 @@ describe('fetchRecentPosts', () => {
     expect(callsTo('postStats')).toHaveLength(2);
   });
 
+  it('keeps the posts of a batch whose statistics fail for good, without inventing 0', async () => {
+    const elements = Array.from({ length: 21 }, (_, i) => ({
+      id: `urn:li:share:${8000 + i}`,
+      lifecycleState: 'PUBLISHED',
+      publishedAt: 1774000800000,
+    }));
+    reply('posts', { body: { elements } });
+    reply('postStats', { status: 403, body: errors.forbidden }, { body: { elements: [] } });
+    const posts = await recentPosts();
+    expect(posts).toHaveLength(21);
+    expect(posts.slice(0, 20).every((post) => Object.keys(post.metrics).length === 0)).toBe(true);
+    expect(posts[20]?.metrics).toMatchObject({ impressions: 0, likes: 0 });
+  });
+
   it('stops at 5 pages', async () => {
     reply('posts', { body: posts1 });
     await recentPosts();
@@ -223,7 +237,7 @@ describe('API errors', () => {
       ['postStats', recentPosts],
     ] as const) {
       // Optional data: a permanent failure leaves it out, see the tests of each function.
-      if (kind === 'permanent' && (route === 'pages' || route === 'networkSizes')) {
+      if (kind === 'permanent' && ['pages', 'networkSizes', 'postStats'].includes(route)) {
         continue;
       }
       reply(route, { status, body: errors[name], headers: { 'retry-after': '0' } });
