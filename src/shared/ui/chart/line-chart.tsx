@@ -10,6 +10,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type DotItemDotProps,
 } from 'recharts';
 
 import { es } from '@/shared/lib/i18n/es';
@@ -49,6 +50,12 @@ const TICK = { fill: 'var(--color-text-muted)', fontSize: 12 };
 
 function hasValues(data: ChartDatum[], series: ChartSeries[]) {
   return data.some((row) => series.some((item) => typeof row[item.key] === 'number'));
+}
+
+/** A day with data and no neighbour with data: a line needs two points, so it would not be drawn. */
+export function isIsolatedDay(data: ChartDatum[], index: number, key: string): boolean {
+  const reported = (at: number) => typeof data[at]?.[key] === 'number';
+  return reported(index) && !reported(index - 1) && !reported(index + 1);
 }
 
 /** Daily line chart: highlighted series in its color with an area, the rest neutral (Brief §5.1). */
@@ -130,6 +137,12 @@ function ChartDrawing(props: LineChartProps) {
   }
   // The title in `key` remounts the lines on a new metric, which restarts the animation.
   const fadeClass = (key: string) => (drawn.fading.includes(key) ? 'animate-fade-in' : undefined);
+  const isolatedDot = (key: string, color: string) =>
+    function IsolatedDot({ index, cx, cy }: DotItemDotProps) {
+      return isIsolatedDay(data, index, key) ? (
+        <circle className={fadeClass(key)} cx={cx} cy={cy} r={3} fill={color} />
+      ) : null;
+    };
   const muted = series.filter((item) => item.key !== highlighted);
   const main = series.find((item) => item.key === highlighted);
   return (
@@ -179,7 +192,7 @@ function ChartDrawing(props: LineChartProps) {
               dataKey={item.key}
               stroke="var(--color-chart-muted)"
               strokeWidth={1.5}
-              dot={false}
+              dot={isolatedDot(item.key, 'var(--color-chart-muted)')}
               isAnimationActive={false}
             />
           ))}
@@ -193,7 +206,7 @@ function ChartDrawing(props: LineChartProps) {
               strokeWidth={2.5}
               fill={main.color}
               fillOpacity={0.08}
-              dot={false}
+              dot={isolatedDot(main.key, main.color)}
               isAnimationActive={false}
             />
           ) : null}

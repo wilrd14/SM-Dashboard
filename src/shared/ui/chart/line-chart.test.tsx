@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { LineChart, seriesToFade, type ChartDatum } from '@/shared/ui/chart/line-chart';
+import {
+  isIsolatedDay,
+  LineChart,
+  seriesToFade,
+  type ChartDatum,
+} from '@/shared/ui/chart/line-chart';
 
 const series = [
   { key: 'instagram', label: 'Instagram', color: 'var(--platform-instagram)' },
@@ -63,5 +68,23 @@ describe('seriesToFade', () => {
       'x',
       'youtube',
     ]);
+  });
+});
+
+describe('isIsolatedDay', () => {
+  const isolated = (values: (number | null)[]) => {
+    const data = values.map((x, index) => ({ date: String(index), x }));
+    return values.flatMap((_, index) => (isIsolatedDay(data, index, 'x') ? [index] : []));
+  };
+
+  it('finds the days without a neighbour with data, also at the edges', () => {
+    expect(isolated([5, null, 0, null, 3, 4, null, 7])).toEqual([0, 2, 7]);
+    expect(isolated([null, null, 7])).toEqual([2]);
+    expect(isolated([7])).toEqual([0]);
+  });
+
+  it('finds none in a continuous or empty series', () => {
+    expect(isolated([1, 2, 3])).toEqual([]);
+    expect(isolated([null, null])).toEqual([]);
   });
 });
