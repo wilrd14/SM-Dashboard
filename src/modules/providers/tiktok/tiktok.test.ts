@@ -87,7 +87,7 @@ describe('fetchRecentPosts', () => {
     expect(await recentPosts()).toEqual([]);
   });
 
-  it('stops at 10 pages when cursor keeps advancing', async () => {
+  it('stops at 25 pages when cursor keeps advancing', async () => {
     let cursor = 1_800_000_000_000;
     let requests = 0;
     vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
@@ -103,7 +103,7 @@ describe('fetchRecentPosts', () => {
     });
     const posts = await recentPosts();
     expect(posts).toHaveLength(2);
-    expect(requests).toBe(10);
+    expect(requests).toBe(25);
   });
 
   it('stops cleanly when the returned cursor does not advance', async () => {

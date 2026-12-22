@@ -28,8 +28,8 @@ const VIDEO_FIELDS =
 
 /** API maximum for POST /v2/video/list/ (default is 10). */
 const PAGE_SIZE = 20;
-// shortcut: at most 200 videos per sync, raise it if an account posts more than that in 90 days.
-const MAX_PAGES = 10;
+// shortcut: at most 500 videos per sync, raise it if an account posts more than that in 90 days.
+const MAX_PAGES = 25;
 
 async function fetchProfile(accessToken: string): Promise<ExternalProfile> {
   const url = `${USER_INFO_URL}?${new URLSearchParams({ fields: PROFILE_FIELDS })}`;
