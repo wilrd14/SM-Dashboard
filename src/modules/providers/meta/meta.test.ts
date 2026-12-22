@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { facebookProvider, instagramProvider } from '.';
 import { ProviderError } from '../types';
 import insights from './__fixtures__/insights.json';
+import facebookPostInsights from './__fixtures__/fb-post-insights.json';
+import instagramPostInsights from './__fixtures__/ig-media-insights.json';
 import instagramMedia from './__fixtures__/ig-media.json';
 import instagramProfile from './__fixtures__/instagram-profile.json';
 import longToken from './__fixtures__/long-token.json';
@@ -35,11 +37,15 @@ function setup(): void {
     reply('/ig-1', { body: instagramProfile });
     reply('/insights', { body: insights });
     reply('/media', { body: instagramMedia });
+    reply('/media-1/insights', { body: instagramPostInsights });
     reply('/feed', { body: pagePosts });
+    reply('page-1_post-1/insights', { body: facebookPostInsights });
     vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
       const url = new URL(input);
       calls.push({ url, init });
-      const match = [...replies.keys()].find((route) => url.pathname.endsWith(route));
+      const match = [...replies.keys()]
+        .sort((a, b) => b.length - a.length)
+        .find((route) => url.pathname.endsWith(route));
       const queue = match ? replies.get(match) : undefined;
       const answer = queue && queue.length > 1 ? queue.shift() : queue?.[0];
       const body = typeof answer?.body === 'string' ? answer.body : JSON.stringify(answer?.body);
@@ -73,15 +79,15 @@ describe('Meta provider registration and configuration', () => {
     expect(instagramProvider.platform).toBe('instagram');
     expect(facebookProvider.platform).toBe('facebook');
     expect(instagramProvider.capabilities.metrics).toEqual({
-      followers: true,
+      followers: false,
       impressions: false,
       reach: true,
-      engagements: true,
-      profileViews: true,
+      engagements: false,
+      profileViews: false,
     });
     expect(facebookProvider.capabilities.metrics).toEqual({
       followers: true,
-      impressions: true,
+      impressions: false,
       reach: false,
       engagements: false,
       profileViews: true,
@@ -170,11 +176,10 @@ describe('Meta read operations', () => {
       '2026-03-19',
       '2026-03-20',
     );
-    expect(result).toEqual([{ date: '2026-03-20', reach: 42, engagements: 7 }]);
+    expect(result).toEqual([{ date: '2026-03-20', reach: 42 }]);
     expect(result[0]?.impressions).toBeUndefined();
-    expect(callsTo('/insights')[0]?.url.searchParams.get('metric')?.split(',')).not.toContain(
-      'views',
-    );
+    expect(callsTo('/insights')[0]?.url.searchParams.get('metric')).toBe('reach');
+    expect(callsTo('/insights')[0]?.url.searchParams.get('metric_type')).toBe('time_series');
   });
 
   it('returns supported Facebook daily metrics and does not fill unavailable values with zero', async () => {
@@ -186,10 +191,6 @@ describe('Meta read operations', () => {
             name: 'page_views_total',
             values: [{ value: 6, end_time: '2026-03-20T00:00:00+0000' }],
           },
-          {
-            name: 'page_impressions',
-            values: [{ value: 44, end_time: '2026-03-20T00:00:00+0000' }],
-          },
         ],
       },
     });
@@ -199,9 +200,7 @@ describe('Meta read operations', () => {
       '2026-03-19',
       '2026-03-20',
     );
-    expect(result).toEqual([
-      { date: '2026-03-20', followers: 4, profileViews: 6, impressions: 44 },
-    ]);
+    expect(result).toEqual([{ date: '2026-03-20', followers: 4, profileViews: 6 }]);
     expect(result[0]?.engagements).toBeUndefined();
   });
 
@@ -214,8 +213,10 @@ describe('Meta read operations', () => {
     expect(result[0]).toMatchObject({
       externalId: 'media-1',
       mediaType: 'image',
-      metrics: { likes: 5 },
+      metrics: { likes: 5, views: 71, reach: 33, saves: 4, shares: 2 },
     });
+    expect(result[0]?.metrics.impressions).toBeUndefined();
+    expect(callsTo('/media-1/insights')[0]?.url.searchParams.get('metric')).toContain('views');
   });
 
   it('reads Facebook posts with engagement counts', async () => {
@@ -227,8 +228,9 @@ describe('Meta read operations', () => {
     expect(result[0]).toMatchObject({
       externalId: 'page-1_post-1',
       mediaType: 'image',
-      metrics: { likes: 8, comments: 2, shares: 3 },
+      metrics: { likes: 8, comments: 2, shares: 3, views: 18 },
     });
+    expect(result[0]?.metrics.impressions).toBeUndefined();
   });
 
   it('follows cursor pagination and stops at the fixed page cap', async () => {

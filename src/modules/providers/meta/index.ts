@@ -28,16 +28,21 @@ import {
 // Page feed: https://developers.facebook.com/docs/graph-api/reference/page/feed
 // Instagram media: https://developers.facebook.com/docs/instagram-api/reference/ig-user/media
 // Page insights: https://developers.facebook.com/docs/graph-api/reference/insights/
-// Instagram insights: https://developers.facebook.com/docs/graph-api/reference/ig-user/insights/
+// Instagram insights: https://developers.facebook.com/documentation/instagram-platform/api-reference/instagram-user/insights
+// Deprecated Page impression metrics and replacements: https://developers.facebook.com/documentation/pages-api/platforminsights/page/deprecated-metrics
+// Per-post insights: https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights
+// Facebook post insights: https://developers.facebook.com/docs/graph-api/reference/post/insights
 const PAGE_FIELDS = 'id,name,link,followers_count,instagram_business_account';
 const IG_PROFILE_FIELDS = 'id,username,name,profile_picture_url';
-const PAGE_INSIGHTS = 'page_follows,page_views_total,page_impressions';
-const IG_INSIGHTS = 'reach,total_interactions,profile_views,follower_count';
+const PAGE_INSIGHTS = 'page_follows,page_views_total';
+const IG_INSIGHTS = 'reach';
 const PAGE_POST_FIELDS =
   'id,message,created_time,permalink_url,full_picture,type,shares,reactions.limit(0).summary(true),comments.limit(0).summary(true)';
 const IG_MEDIA_FIELDS =
   'id,caption,timestamp,media_type,media_url,thumbnail_url,permalink,like_count,comments_count';
 const MAX_POSTS = 10;
+const IG_POST_INSIGHTS = 'views,reach,saved,shares,total_interactions';
+const FB_POST_INSIGHTS = 'post_media_view';
 
 type Platform = 'instagram' | 'facebook';
 
@@ -122,9 +127,9 @@ async function fetchMetrics(
   from: string,
   to: string,
 ) {
-  const params =
+  const params: Record<string, string> =
     platform === 'instagram'
-      ? { metric: IG_INSIGHTS, period: 'day', since: from, until: to }
+      ? { metric: IG_INSIGHTS, period: 'day', metric_type: 'time_series', since: from, until: to }
       : { metric: PAGE_INSIGHTS, period: 'day', since: from, until: to };
   const result = await apiGet(`${id}/insights`, params, token.accessToken, metricsSchema);
   const rows = metricRows(result.data);
@@ -132,15 +137,11 @@ async function fetchMetrics(
     platform === 'instagram'
       ? {
           date,
-          followers: row.follower_count,
           reach: row.reach,
-          engagements: row.total_interactions,
-          profileViews: row.profile_views,
         }
       : {
           date,
           followers: row.page_follows,
-          impressions: row.page_impressions,
           profileViews: row.page_views_total,
         },
   );
@@ -178,6 +179,56 @@ function facebookPost(post: z.output<typeof pagePostsSchema>['data'][number]): E
   };
 }
 
+function insightValue(
+  data: z.output<typeof metricsSchema>['data'],
+  name: string,
+): number | undefined {
+  const metric = data.find((item) => item.name === name);
+  const value = metric?.values[0]?.value;
+  return typeof value === 'number' ? value : undefined;
+}
+
+async function fetchInstagramPost(
+  accessToken: string,
+  post: z.output<typeof instagramMediaListSchema>['data'][number],
+): Promise<ExternalPostData> {
+  const base = instagramPost(post);
+  if (post.media_type === 'CAROUSEL_ALBUM') return base;
+  const { data } = await apiGet(
+    `${post.id}/insights`,
+    { metric: IG_POST_INSIGHTS },
+    accessToken,
+    metricsSchema,
+  );
+  return {
+    ...base,
+    metrics: {
+      ...base.metrics,
+      views: insightValue(data, 'views'),
+      reach: insightValue(data, 'reach'),
+      saves: insightValue(data, 'saved'),
+      shares: insightValue(data, 'shares'),
+    },
+  };
+}
+
+async function fetchFacebookPost(
+  accessToken: string,
+  post: z.output<typeof pagePostsSchema>['data'][number],
+): Promise<ExternalPostData> {
+  const { data } = await apiGet(
+    `${post.id}/insights`,
+    { metric: FB_POST_INSIGHTS, period: 'lifetime' },
+    accessToken,
+    metricsSchema,
+  );
+  const base = facebookPost(post);
+  return {
+    ...base,
+    metrics: { ...base.metrics, views: insightValue(data, 'post_media_view') },
+  };
+}
+
 function createProvider(platform: Platform): SocialProvider {
   return {
     platform,
@@ -185,15 +236,15 @@ function createProvider(platform: Platform): SocialProvider {
       metrics:
         platform === 'instagram'
           ? {
-              followers: true,
+              followers: false,
               impressions: false,
               reach: true,
-              engagements: true,
-              profileViews: true,
+              engagements: false,
+              profileViews: false,
             }
           : {
               followers: true,
-              impressions: true,
+              impressions: false,
               reach: false,
               engagements: false,
               profileViews: true,
@@ -217,18 +268,18 @@ function createProvider(platform: Platform): SocialProvider {
           : { fields: PAGE_POST_FIELDS, since: String(Math.floor(since.getTime() / 1000)) };
       if (platform === 'instagram') {
         const pages = await pagedGet(path, params, token.accessToken, instagramMediaListSchema);
-        return pages
+        const posts = pages
           .flatMap(({ data }) => data)
           .filter((post) => post.timestamp >= since)
-          .slice(0, MAX_POSTS)
-          .map(instagramPost);
+          .slice(0, MAX_POSTS);
+        return Promise.all(posts.map((post) => fetchInstagramPost(token.accessToken, post)));
       }
       const pages = await pagedGet(path, params, token.accessToken, pagePostsSchema);
-      return pages
+      const posts = pages
         .flatMap(({ data }) => data)
         .filter((post) => post.created_time >= since)
-        .slice(0, MAX_POSTS)
-        .map(facebookPost);
+        .slice(0, MAX_POSTS);
+      return Promise.all(posts.map((post) => fetchFacebookPost(token.accessToken, post)));
     },
   };
 }
