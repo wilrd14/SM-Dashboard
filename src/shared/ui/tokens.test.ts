@@ -17,6 +17,7 @@ const TOKENS = [
   '--color-danger',
   '--color-focus',
   '--color-chart-muted',
+  '--color-overlay',
   '--platform-instagram',
   '--platform-facebook',
   '--platform-x',
@@ -34,5 +35,10 @@ describe('tokens.css', () => {
   it.each(TOKENS)('defines %s in light and dark themes', (token) => {
     expect(light).toContain(`${token}:`);
     expect(dark).toContain(`${token}:`);
+  });
+
+  it('darkens the page behind dialogs in both themes', () => {
+    expect(light).toMatch(/--color-overlay: rgb\(0 0 0 \//);
+    expect(dark).toMatch(/--color-overlay: rgb\(0 0 0 \//);
   });
 });

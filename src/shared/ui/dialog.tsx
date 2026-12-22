@@ -18,7 +18,7 @@ export function DialogOverlay({
 }: ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
-      className={cn('fixed inset-0 z-50 bg-text/40', className)}
+      className={cn('fixed inset-0 z-50 bg-(--color-overlay)', className)}
       {...props}
     />
   );

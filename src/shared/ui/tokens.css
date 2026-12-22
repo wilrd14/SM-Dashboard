@@ -12,6 +12,7 @@
   --color-danger: #c62828;
   --color-focus: #2f4bd8;
   --color-chart-muted: #c9c9c2;
+  --color-overlay: rgb(0 0 0 / 0.4);
   --platform-instagram: #e1306c;
   --platform-facebook: #1877f2;
   --platform-x: #17171a;
@@ -39,6 +40,7 @@
   --color-danger: #ff7a7a;
   --color-focus: #8fa2ff;
   --color-chart-muted: #3a3b42;
+  --color-overlay: rgb(0 0 0 / 0.6);
   --platform-instagram: #e1306c;
   --platform-facebook: #1877f2;
   --platform-x: #ededef;
