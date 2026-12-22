@@ -122,7 +122,7 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
             description={post.pageMissingDescription(data.pageCount)}
             action={
               <Link
-                className="rounded-control text-primary underline focus-visible:outline-2 focus-visible:outline-focus"
+                className="inline-flex min-h-11 items-center rounded-control text-primary underline focus-visible:outline-2 focus-visible:outline-focus"
                 href={postsUrl(data, { page: data.pageCount })}
               >
                 {post.lastPage}
