@@ -1,10 +1,14 @@
 import { getEnv } from '@/shared/config/env';
 
+import { linkedinProvider } from './linkedin';
 import { mockProvider } from './mock';
 import type { Platform, SocialProvider } from './types';
 import { youtubeProvider } from './youtube';
 
-const providers = new Map<Platform, SocialProvider>([['youtube', youtubeProvider]]);
+const providers = new Map<Platform, SocialProvider>([
+  ['youtube', youtubeProvider],
+  ['linkedin', linkedinProvider],
+]);
 
 function registerMock(): void {
   if (getEnv().ENABLE_MOCK_PROVIDER === 'true') {
