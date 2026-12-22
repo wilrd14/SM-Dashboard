@@ -131,6 +131,7 @@ export async function startSyncRun(
   });
 }
 
+/** Closes an open run. One that was already closed, as when it went stale, does not change. */
 export async function finishSyncRun(
   runId: string,
   outcome: { status: 'success' } | { status: 'error'; errorCode: string; errorMessage: string },
@@ -145,7 +146,7 @@ export async function finishSyncRun(
       finishedAt: now,
       updatedAt: now,
     })
-    .where(eq(syncRun.id, runId));
+    .where(and(eq(syncRun.id, runId), eq(syncRun.status, 'running')));
 }
 
 /** Closes as `error` the runs of any account that were left open. Returns how many there were. */

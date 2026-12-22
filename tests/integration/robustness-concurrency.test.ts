@@ -193,6 +193,19 @@ describe('a sync_run that cannot be closed', () => {
     });
   });
 
+  it('keeps its error when the run ends after being closed', async () => {
+    const accountId = accountIds[0] ?? '';
+    const { runId } = await startSyncRun(accountId, 'cron', new Date());
+    await client`update sync_run set started_at = now() - interval '11 minutes'
+      where id = ${runId}`;
+    await runScheduledSync();
+    await finishSyncRun(runId, { status: 'success' });
+    expect((await syncRuns(accountId))[0]).toMatchObject({
+      status: 'error',
+      error_message: 'Run not closed after 10 minutes',
+    });
+  });
+
   it('is left alone while it has been open for less than 10 minutes', async () => {
     const accountId = accountIds[0] ?? '';
     await client`insert into sync_run (social_account_id, trigger, started_at)
