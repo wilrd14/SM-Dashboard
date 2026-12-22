@@ -221,7 +221,9 @@ describe('refreshTokens', () => {
     reply('token', {
       body: { access_token: 'new-access', expires_in: 3600, scope: 'rw_organization_admin' },
     });
-    expect((await linkedinProvider.refreshTokens(TOKENS)).scopes).toEqual(['rw_organization_admin']);
+    expect((await linkedinProvider.refreshTokens(TOKENS)).scopes).toEqual([
+      'rw_organization_admin',
+    ]);
   });
 
   it('maps an expired or revoked refresh token to auth', async () => {
