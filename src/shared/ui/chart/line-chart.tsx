@@ -192,7 +192,7 @@ function ChartDrawing(props: LineChartProps) {
               dataKey={item.key}
               stroke="var(--color-chart-muted)"
               strokeWidth={1.5}
-              dot={isolatedDot(item.key, 'var(--color-chart-muted)')}
+              dot={isolatedDot(item.key, 'var(--color-text-muted)')}
               isAnimationActive={false}
             />
           ))}
