@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 
+import { logger } from '@/shared/lib/logger';
+
 import { ProviderError, type TokenSet } from '../types';
 import insights from './__fixtures__/insights.json';
 import facebookPostInsights from './__fixtures__/fb-post-insights.json';
@@ -34,6 +36,7 @@ export function setupFakeMeta(): void {
     env.current = { META_APP_ID: 'fixture-app', META_APP_SECRET: 'fixture-secret' };
     calls.length = 0;
     replies.clear();
+    vi.spyOn(logger, 'warn').mockReset();
     reply('oauth/access_token', { body: shortToken }, { body: longToken });
     reply('me/accounts', { body: pages });
     reply('/ig-1', { body: instagramProfile });

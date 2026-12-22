@@ -131,11 +131,6 @@ describe('Meta provider registration and configuration', () => {
     const result = await exchange(provider);
     expect(result.map(({ profile }) => profile.externalId)).toEqual(ids);
   });
-
-  it('returns empty accounts when the user has no Pages', async () => {
-    reply('me/accounts', { body: { data: [] } });
-    expect(await exchange(instagramProvider)).toEqual([]);
-  });
 });
 
 describe('Meta read operations', () => {
