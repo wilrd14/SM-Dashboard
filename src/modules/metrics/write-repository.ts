@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { socialAccount, syncRun } from '@/db/schema';
@@ -38,8 +38,25 @@ export async function findSyncTarget(accountId: string): Promise<SyncTarget | un
   return row;
 }
 
+/** A network whose accounts wait longer: none of their runs can have started since `before`. */
+export type SlowerPlatform = { platform: Platform; before: Date };
+
+// Counts every run, not only the ones that succeeded: a failed one may have used paid reads.
+function noRunSince(before: Date) {
+  return notExists(
+    db
+      .select({ id: syncRun.id })
+      .from(syncRun)
+      .where(and(eq(syncRun.socialAccountId, socialAccount.id), gte(syncRun.startedAt, before))),
+  );
+}
+
 /** Active accounts never synced or synced before `before`, oldest first. */
-export async function listAccountsDueForSync(before: Date, limit: number): Promise<string[]> {
+export async function listAccountsDueForSync(
+  before: Date,
+  limit: number,
+  slower: SlowerPlatform[],
+): Promise<string[]> {
   const rows = await db
     .select({ id: socialAccount.id })
     .from(socialAccount)
@@ -47,6 +64,7 @@ export async function listAccountsDueForSync(before: Date, limit: number): Promi
       and(
         eq(socialAccount.status, 'active'),
         or(isNull(socialAccount.lastSyncedAt), lt(socialAccount.lastSyncedAt, before)),
+        ...slower.map((it) => or(ne(socialAccount.platform, it.platform), noRunSince(it.before))),
       ),
     )
     .orderBy(sql`${socialAccount.lastSyncedAt} asc nulls first`, asc(socialAccount.id))

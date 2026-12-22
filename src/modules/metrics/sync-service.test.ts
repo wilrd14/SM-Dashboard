@@ -32,7 +32,10 @@ vi.mock('./write-repository', () => repo);
 vi.mock('./sync-data-repository', () => repo);
 vi.mock('@/modules/accounts/service', () => accounts);
 vi.mock('@/modules/notifications/service', () => notifications);
-vi.mock('@/modules/providers/registry', () => ({ getProvider: () => registry.provider }));
+vi.mock('@/modules/providers/registry', () => ({
+  getProvider: () => registry.provider,
+  listProviders: () => [registry.provider],
+}));
 
 process.env.DATABASE_URL ??= 'postgresql://sm_dashboard:sm_dashboard@localhost:5432/sm_dashboard';
 process.env.APP_URL ??= 'http://localhost:3000';
@@ -172,7 +175,11 @@ describe('runScheduledSync', () => {
     repo.startSyncRun.mockResolvedValueOnce({ runId: 'other-run', opened: false });
     const summary = await runScheduledSync(NOW);
 
-    expect(repo.listAccountsDueForSync).toHaveBeenCalledWith(new Date('2026-12-20T04:00:00Z'), 25);
+    expect(repo.listAccountsDueForSync).toHaveBeenCalledWith(
+      new Date('2026-12-20T04:00:00Z'),
+      25,
+      [],
+    );
     expect(summary).toEqual({ processed: 3, succeeded: 1, skipped: 1, failed: 1 });
   });
 });

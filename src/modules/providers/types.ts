@@ -61,6 +61,8 @@ export interface ExternalPostData {
 export interface SocialProvider {
   platform: Platform;
   capabilities: ProviderCapabilities;
+  /** Least time between scheduled syncs, for networks that need more than the usual 6 h. */
+  minSyncIntervalMs?: number;
   isConfigured(): boolean;
   getAuthorizationUrl(p: { state: string; redirectUri: string; codeVerifier: string }): string;
   /** Returns every account the user authorized: one login can cover several pages. */

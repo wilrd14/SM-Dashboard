@@ -1,6 +1,6 @@
 import { getValidTokens, markNeedsReauth, providerErrorCode } from '@/modules/accounts/service';
 import { notify } from '@/modules/notifications/service';
-import { getProvider } from '@/modules/providers/registry';
+import { getProvider, listProviders } from '@/modules/providers/registry';
 import { ProviderError, type ExternalPostData, type TokenSet } from '@/modules/providers/types';
 import { appError, type ErrorCode } from '@/shared/lib/errors';
 import { es } from '@/shared/lib/i18n/es';
@@ -23,7 +23,7 @@ import {
 } from './write-repository';
 
 const DAY_MS = 86_400_000;
-/** Accounts synced less than 6 h ago are skipped by the cron (RF-04). */
+/** Accounts synced less than 6 h ago are skipped by the cron (RF-04); a network can ask for more. */
 export const CRON_INTERVAL_MS = 6 * 3_600_000;
 /** At most 25 accounts per cron run, so a run fits in the function time limit. */
 export const CRON_BATCH_SIZE = 25;
@@ -223,9 +223,9 @@ export type ScheduledSyncSummary = {
 };
 
 /**
- * Cron entry point: syncs up to 25 active accounts not synced in the last 6 hours. Each
- * account runs on its own, so one failure never stops the others. Also closes the runs that an
- * earlier process left open.
+ * Cron entry point: syncs up to 25 active accounts not synced in the last 6 hours, or in the
+ * longer interval their network declares. Each account runs on its own, so one failure never stops
+ * the others. Also closes the runs that an earlier process left open.
  */
 export async function runScheduledSync(now: Date = new Date()): Promise<ScheduledSyncSummary> {
   const startedAt = Date.now();
@@ -233,6 +233,9 @@ export async function runScheduledSync(now: Date = new Date()): Promise<Schedule
   const accountIds = await listAccountsDueForSync(
     new Date(now.getTime() - CRON_INTERVAL_MS),
     CRON_BATCH_SIZE,
+    listProviders().flatMap(({ platform, minSyncIntervalMs }) =>
+      minSyncIntervalMs ? [{ platform, before: new Date(now.getTime() - minSyncIntervalMs) }] : [],
+    ),
   );
   logger.info('Scheduled sync started', { accounts: accountIds.length, staleRuns });
   const summary: ScheduledSyncSummary = { processed: 0, succeeded: 0, skipped: 0, failed: 0 };
