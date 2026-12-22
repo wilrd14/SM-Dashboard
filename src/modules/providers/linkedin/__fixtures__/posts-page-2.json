@@ -1,0 +1,38 @@
+{
+  "paging": { "start": 100, "count": 100, "links": [] },
+  "elements": [
+    {
+      "id": "urn:li:share:7005",
+      "lifecycleState": "PUBLISHED",
+      "createdAt": 1773400000000,
+      "distribution": { "feedDistribution": "MAIN_FEED" },
+      "content": {
+        "multiImage": {
+          "images": [{ "id": "urn:li:image:C0000A" }, { "id": "urn:li:image:C0000B" }]
+        }
+      }
+    },
+    {
+      "id": "urn:li:share:7006",
+      "commentary": "Documento",
+      "lifecycleState": "PUBLISHED",
+      "publishedAt": 1773300000000,
+      "createdAt": 1773300000000,
+      "content": { "media": { "id": "urn:li:document:C0000DOC", "title": "Documento" } }
+    },
+    {
+      "id": "urn:li:share:7007",
+      "commentary": "Publicación antigua",
+      "lifecycleState": "PUBLISHED",
+      "publishedAt": 1770000000000,
+      "createdAt": 1770000000000
+    },
+    {
+      "id": "urn:li:share:7001",
+      "commentary": "Repetida",
+      "lifecycleState": "PUBLISHED",
+      "publishedAt": 1774000800000,
+      "createdAt": 1774000800000
+    }
+  ]
+}
