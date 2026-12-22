@@ -3,8 +3,13 @@ import { getEnv } from '@/shared/config/env';
 import { mockProvider } from './mock';
 import type { Platform, SocialProvider } from './types';
 import { youtubeProvider } from './youtube';
+import { facebookProvider, instagramProvider } from './meta';
 
-const providers = new Map<Platform, SocialProvider>([['youtube', youtubeProvider]]);
+const providers = new Map<Platform, SocialProvider>([
+  ['youtube', youtubeProvider],
+  ['instagram', instagramProvider],
+  ['facebook', facebookProvider],
+]);
 
 function registerMock(): void {
   if (getEnv().ENABLE_MOCK_PROVIDER === 'true') {

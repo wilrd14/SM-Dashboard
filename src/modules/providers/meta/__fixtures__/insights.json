@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "name": "reach",
+      "period": "day",
+      "values": [{ "value": 42, "end_time": "2026-03-20T00:00:00+0000" }]
+    },
+    {
+      "name": "total_interactions",
+      "period": "day",
+      "values": [{ "value": 7, "end_time": "2026-03-20T00:00:00+0000" }]
+    },
+    {
+      "name": "views",
+      "period": "day",
+      "values": [{ "value": 99, "end_time": "2026-03-20T00:00:00+0000" }]
+    }
+  ]
+}

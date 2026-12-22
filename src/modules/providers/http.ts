@@ -59,6 +59,8 @@ const KNOWN_CODES = [
   'invalid_scope|invalid_token|insufficient_scope',
   // Meta, https://developers.facebook.com/docs/graph-api/guides/error-handling
   'OAuthException',
+  // Meta rate limits, including Business Use Case limits: https://developers.facebook.com/docs/graph-api/overview/rate-limiting
+  '80001|80002',
   // Google, https://cloud.google.com/apis/design/errors#handling_errors
   'INVALID_ARGUMENT|FAILED_PRECONDITION|UNAUTHENTICATED|PERMISSION_DENIED|NOT_FOUND',
   'RESOURCE_EXHAUSTED|INTERNAL|UNAVAILABLE',
