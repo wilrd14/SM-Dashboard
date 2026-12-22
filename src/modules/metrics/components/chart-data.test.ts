@@ -40,7 +40,21 @@ describe('toChartRows', () => {
 
 describe('chartPlatforms', () => {
   it('lists the networks with data in the canonical order', () => {
-    expect(chartPlatforms(series)).toEqual(['instagram', 'x']);
+    expect(chartPlatforms(series, 'impressions')).toEqual(['instagram', 'x']);
+  });
+
+  it('leaves out the networks without data in the metric and keeps a reported zero', () => {
+    const day: DashboardSeriesDay = {
+      date: '2026-12-01',
+      total: metrics(0),
+      platforms: [
+        { platform: 'youtube', ...metrics(0) },
+        { platform: 'tiktok', ...metrics(null), followers: 50 },
+      ],
+    };
+    expect(chartPlatforms([day], 'impressions')).toEqual(['youtube']);
+    expect(chartPlatforms([day], 'followers')).toEqual(['tiktok']);
+    expect(chartPlatforms([day], 'reach')).toEqual([]);
   });
 });
 

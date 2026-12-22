@@ -25,9 +25,10 @@ export function toChartRows(
   });
 }
 
-/** Networks that appear in the series, in the canonical order. */
-export function chartPlatforms(series: DashboardSeriesDay[]): Platform[] {
-  const present = new Set(series.flatMap((day) => day.platforms.map((item) => item.platform)));
+/** Networks with data in the chosen metric, in the canonical order. */
+export function chartPlatforms(series: DashboardSeriesDay[], metric: ChartMetric): Platform[] {
+  const reported = series.flatMap((day) => day.platforms.filter((item) => item[metric] !== null));
+  const present = new Set(reported.map((item) => item.platform));
   return PLATFORMS.filter((platform) => present.has(platform));
 }
 

@@ -63,8 +63,8 @@ export function DashboardOverview({
   range,
   period,
 }: DashboardOverviewProps) {
-  const platforms = chartPlatforms(series);
   const [metric, setMetric] = useState<ChartMetric>(DEFAULT_METRIC);
+  const platforms = chartPlatforms(series, metric);
   const [highlighted, setHighlighted] = useState(() => defaultHighlight(accounts, platforms));
   // A network filter can drop the highlighted network; fall back to the default one.
   const activeHighlight =
