@@ -1,0 +1,49 @@
+{
+  "paging": {
+    "start": 0,
+    "count": 100,
+    "links": [
+      {
+        "type": "application/json",
+        "rel": "next",
+        "href": "/rest/posts?author=urn%3Ali%3Aorganization%3A1001&count=100&q=author&sortBy=CREATED&start=100"
+      }
+    ]
+  },
+  "elements": [
+    {
+      "id": "urn:li:share:7001",
+      "commentary": "Publicación con imagen @[Empresa de prueba](urn:li:organization:1001) {hashtag|\\#|Prueba} \\* \\(uno\\)",
+      "lifecycleState": "PUBLISHED",
+      "visibility": "PUBLIC",
+      "publishedAt": 1774000800000,
+      "createdAt": 1774000800000,
+      "author": "urn:li:organization:1001",
+      "distribution": { "feedDistribution": "MAIN_FEED", "thirdPartyDistributionChannels": [] },
+      "content": { "media": { "id": "urn:li:image:C0000IMAGE" } }
+    },
+    {
+      "id": "urn:li:ugcPost:7002",
+      "commentary": "Vídeo de prueba",
+      "lifecycleState": "PUBLISHED",
+      "publishedAt": 1773914400000,
+      "createdAt": 1773914400000,
+      "distribution": { "feedDistribution": "MAIN_FEED" },
+      "content": { "media": { "id": "urn:li:video:C0000VIDEO", "title": "Vídeo" } }
+    },
+    {
+      "id": "urn:li:share:7003",
+      "commentary": "Borrador",
+      "lifecycleState": "DRAFT",
+      "createdAt": 1773914400000
+    },
+    {
+      "id": "urn:li:share:7004",
+      "commentary": "Anuncio sin distribuir",
+      "lifecycleState": "PUBLISHED",
+      "publishedAt": 1773914400000,
+      "distribution": { "feedDistribution": "NONE" },
+      "adContext": { "isDsc": true }
+    }
+  ]
+}

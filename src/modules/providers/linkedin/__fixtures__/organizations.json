@@ -1,0 +1,15 @@
+{
+  "1001": {
+    "id": 1001,
+    "vanityName": "empresa-de-prueba",
+    "localizedName": "Empresa de prueba",
+    "logoV2": {
+      "cropped": "urn:li:digitalmediaAsset:C0000FIXTURE",
+      "original": "urn:li:digitalmediaAsset:C0000FIXTURE"
+    }
+  },
+  "1002": {
+    "id": "1002",
+    "localizedName": "Marca de prueba"
+  }
+}

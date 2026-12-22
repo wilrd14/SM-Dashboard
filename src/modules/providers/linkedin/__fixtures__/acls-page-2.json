@@ -1,0 +1,17 @@
+{
+  "paging": { "start": 10, "count": 10, "links": [] },
+  "elements": [
+    {
+      "role": "ADMINISTRATOR",
+      "organizationTarget": "urn:li:organization:1002",
+      "roleAssignee": "urn:li:person:fixture",
+      "state": "APPROVED"
+    },
+    {
+      "role": "ADMINISTRATOR",
+      "organization": "urn:li:organization:1005",
+      "roleAssignee": "urn:li:person:fixture",
+      "state": "APPROVED"
+    }
+  ]
+}

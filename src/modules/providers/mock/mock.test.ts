@@ -86,6 +86,6 @@ describe('provider registry', () => {
   it('includes mock when ENABLE_MOCK_PROVIDER is true', () => {
     expect(getProvider('mock')?.platform).toBe('mock');
     expect(listProviders().some((provider) => provider.platform === 'mock')).toBe(true);
-    expect(getProvider('linkedin')).toBeUndefined();
+    expect(getProvider('x')).toBeUndefined();
   });
 });

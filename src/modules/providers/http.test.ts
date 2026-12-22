@@ -122,6 +122,33 @@ describe('providerFetch', () => {
     });
   });
 
+  it('keeps the known codes of LinkedIn', async () => {
+    const body = JSON.stringify({
+      status: 426,
+      code: 'NONEXISTENT_VERSION',
+      message: 'Requested version fixture-access is not active',
+    });
+    const oauth = '{"error":"invalid_redirect_uri","error_description":"fixture-secret"}';
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(426, body))
+      .mockResolvedValueOnce(jsonResponse(400, oauth))
+      .mockResolvedValueOnce(jsonResponse(403, '{"code":"ACCESS_DENIED","message":"my caption"}'))
+      .mockResolvedValueOnce(jsonResponse(401, '{"error":"invalid_client_id"}'));
+    const messages: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      await providerFetch('https://example.com', {}, { fetchImpl }).catch((error: unknown) => {
+        messages.push(error instanceof Error ? error.message : '');
+      });
+    }
+    expect(messages).toEqual([
+      'HTTP 426 status:426 code:NONEXISTENT_VERSION',
+      'HTTP 400 error:invalid_redirect_uri',
+      'HTTP 403 code:ACCESS_DENIED',
+      'HTTP 401 error:invalid_client_id',
+    ]);
+  });
+
   it('maps a timeout to kind temporary', async () => {
     const fetchImpl = vi.fn((_input: string | URL | Request, init?: RequestInit) => {
       return new Promise<Response>((_resolve, reject) => {

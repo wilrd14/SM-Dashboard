@@ -1,0 +1,49 @@
+{
+  "unauthorized": {
+    "message": "Invalid access token fixture-access",
+    "serviceErrorCode": 65600,
+    "status": 401
+  },
+  "forbidden": {
+    "status": 403,
+    "code": "ACCESS_DENIED",
+    "message": "Insufficient permissions to perform the requested action. fixture-access"
+  },
+  "rateLimit": {
+    "status": 429,
+    "code": "TOO_MANY_REQUESTS",
+    "message": "Resource level throttle limit for calls to this resource is reached."
+  },
+  "deprecatedVersion": {
+    "status": 426,
+    "code": "NONEXISTENT_VERSION",
+    "message": "Requested version 20240101 is not active"
+  },
+  "missingVersion": {
+    "status": 400,
+    "code": "VERSION_MISSING",
+    "message": "A version must be present. Please specify a version by adding the Linkedin-Version header."
+  },
+  "notFound": { "status": 404, "code": "NOT_FOUND", "message": "Not Found" },
+  "serverError": { "status": 500, "code": "INTERNAL_SERVER_ERROR", "message": "fixture-access" },
+  "invalidRefreshToken": {
+    "error": "invalid_request",
+    "error_description": "The provided authorization grant or refresh token is invalid, expired or revoked"
+  },
+  "invalidClient": {
+    "error": "invalid_client",
+    "error_description": "Client authentication failed"
+  },
+  "invalidClientId": {
+    "error": "invalid_client_id",
+    "error_description": "Client Authentication failed due to bad client credentials"
+  },
+  "invalidRedirectUri": {
+    "error": "invalid_redirect_uri",
+    "error_description": "Unable to retrieve access token: appid/redirect uri/code verifier does not match authorization code."
+  },
+  "invalidCode": {
+    "error": "invalid_request",
+    "error_description": "Unable to retrieve access token: authorization code not found"
+  }
+}
