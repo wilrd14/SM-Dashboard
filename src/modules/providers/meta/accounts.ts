@@ -99,6 +99,7 @@ export async function fetchAccounts(
     accounts.set(profile.externalId, {
       tokens: {
         accessToken,
+        // Not refreshed on its own today, a Page token has no expiry: https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived/
         refreshToken: makePageRefreshToken(userToken.accessToken, page.id),
         scopes: userToken.scopes,
       },
