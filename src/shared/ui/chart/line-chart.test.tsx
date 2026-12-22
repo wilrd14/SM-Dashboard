@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { LineChart, type ChartDatum } from '@/shared/ui/chart/line-chart';
+import { LineChart, seriesToFade, type ChartDatum } from '@/shared/ui/chart/line-chart';
 
 const series = [
   { key: 'instagram', label: 'Instagram', color: 'var(--platform-instagram)' },
@@ -50,5 +50,18 @@ describe('LineChart', () => {
     const html = render([{ date: '2026-12-01', instagram: null, x: null }]);
     expect(html).toContain('No hay datos en este periodo.');
     expect(html).not.toContain('Ver como tabla');
+  });
+});
+
+describe('seriesToFade', () => {
+  const keys = ['instagram', 'x', 'youtube'];
+
+  it('fades every series on a new metric and only the swapped pair on a new highlight', () => {
+    const from = { title: 'Impresiones', highlighted: 'x' };
+    expect(seriesToFade(from, { title: 'Alcance', highlighted: 'x' }, keys)).toEqual(keys);
+    expect(seriesToFade(from, { title: 'Impresiones', highlighted: 'youtube' }, keys)).toEqual([
+      'x',
+      'youtube',
+    ]);
   });
 });
