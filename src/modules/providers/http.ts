@@ -62,6 +62,16 @@ const KNOWN_CODES = [
   // Google, https://cloud.google.com/apis/design/errors#handling_errors
   'INVALID_ARGUMENT|FAILED_PRECONDITION|UNAUTHENTICATED|PERMISSION_DENIED|NOT_FOUND',
   'RESOURCE_EXHAUSTED|INTERNAL|UNAVAILABLE',
+  // Google OAuth, https://developers.google.com/identity/protocols/oauth2/web-server
+  'redirect_uri_mismatch|deleted_client',
+  // Google, https://developers.google.com/youtube/v3/docs/core_errors
+  'quotaExceeded|rateLimitExceeded|userRateLimitExceeded|dailyLimitExceeded',
+  'accessNotConfigured|insufficientPermissions|forbidden|authError',
+  // YouTube, https://developers.google.com/youtube/v3/docs/errors
+  'youtubeSignupRequired|playlistNotFound|channelClosed|channelSuspended',
+  'authenticatedUserAccountClosed|authenticatedUserAccountSuspended',
+  // Google ErrorInfo, https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto
+  'RATE_LIMIT_EXCEEDED|SERVICE_DISABLED|ACCESS_TOKEN_SCOPE_INSUFFICIENT',
 ].join('|');
 const ERROR_CODES = new RegExp(
   `"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\\s*:\\s*(?:"(?:${KNOWN_CODES})"|\\d{1,9}\\b)`,

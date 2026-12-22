@@ -111,6 +111,15 @@ describe('providerFetch', () => {
     });
   });
 
+  it('keeps the reasons Google gives for a 403', async () => {
+    const reasons = ['quotaExceeded', 'accessNotConfigured', 'SERVICE_DISABLED', 'my caption'];
+    const body = JSON.stringify(reasons.map((reason) => ({ reason })));
+    const fetchImpl = vi.fn(async () => jsonResponse(403, body));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      message: 'HTTP 403 reason:quotaExceeded reason:accessNotConfigured reason:SERVICE_DISABLED',
+    });
+  });
+
   it('maps a timeout to kind temporary', async () => {
     const fetchImpl = vi.fn((_input: string | URL | Request, init?: RequestInit) => {
       return new Promise<Response>((_resolve, reject) => {
