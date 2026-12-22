@@ -125,27 +125,28 @@ export async function lockForOpenRun(
   }
 }
 
-async function replaceOpenRuns(tx: Transaction, accountId: string): Promise<Date | undefined> {
+// An account has at most one open run, because opening another one closes it here.
+async function replaceOpenRun(tx: Transaction, accountId: string): Promise<Date | undefined> {
   const now = new Date();
-  const replaced = await tx
+  const [replaced] = await tx
     .update(syncRun)
     .set({
       status: 'error',
       errorCode: 'CONFLICT',
-      errorMessage: 'Replaced by a new connection',
+      errorMessage: 'Replaced by a newer run',
       finishedAt: now,
       updatedAt: now,
     })
     .where(and(eq(syncRun.socialAccountId, accountId), eq(syncRun.status, 'running')))
     .returning({ startedAt: syncRun.startedAt });
-  return replaced.map((run) => run.startedAt).sort((a, b) => a.getTime() - b.getTime())[0];
+  return replaced?.startedAt;
 }
 
 /**
  * Opens a run unless another one already covers the request: it is still in progress or it
  * succeeded after `requestedAt`. Then returns that run with `opened: false`, so overlapping
- * syncs never store the same snapshots twice (RNF-05). A `connect` run replaces the open one
- * instead, because that one works with the previous tokens.
+ * syncs never store the same snapshots twice (RNF-05). The new run replaces an
+ * open one that went stale and, on `connect`, any open one: it works with the previous tokens.
  */
 export async function startSyncRun(
   accountId: string,
@@ -154,7 +155,6 @@ export async function startSyncRun(
 ): Promise<OpenRun & { opened: boolean }> {
   return db.transaction(async (tx) => {
     await lockAccount(tx, accountId);
-    const replacedFrom = trigger === 'connect' ? await replaceOpenRuns(tx, accountId) : undefined;
     const [covering] = await tx
       .select({ id: syncRun.id })
       .from(syncRun)
@@ -162,7 +162,9 @@ export async function startSyncRun(
         and(
           eq(syncRun.socialAccountId, accountId),
           or(
-            and(eq(syncRun.status, 'running'), gte(syncRun.startedAt, STALE_BEFORE)),
+            trigger === 'connect'
+              ? undefined
+              : and(eq(syncRun.status, 'running'), gte(syncRun.startedAt, STALE_BEFORE)),
             and(eq(syncRun.status, 'success'), gt(syncRun.finishedAt, requestedAt)),
           ),
         ),
@@ -171,6 +173,7 @@ export async function startSyncRun(
     if (covering) {
       return { runId: covering.id, opened: false };
     }
+    const replacedFrom = await replaceOpenRun(tx, accountId);
     const [row] = await tx
       .insert(syncRun)
       .values({ socialAccountId: accountId, trigger, status: 'running' })

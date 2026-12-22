@@ -100,6 +100,24 @@ describe('reconnecting an account while an older run is open', () => {
     expect((await syncRuns(accountId)).map((run) => run.status)).toEqual(['error', 'success']);
   });
 
+  it('also ignores a run of over 10 minutes when any other sync starts', async () => {
+    const hold = gate();
+    vi.mocked(finishSyncRun).mockImplementationOnce(async (...args) => {
+      await hold.wait();
+      return original.finishSyncRun(...args);
+    });
+    const older = syncAccount(accountId, 'cron');
+    await hold.reached;
+    await client`update sync_run set started_at = now() - interval '11 minutes'
+      where social_account_id = ${accountId}`;
+    expect(await syncAccount(accountId, 'manual')).toMatchObject({ ok: true });
+    hold.open();
+    await older;
+
+    expect(await state()).toEqual(HEALTHY);
+    expect((await syncRuns(accountId)).map((run) => run.status)).toEqual(['error', 'success']);
+  });
+
   it('replaces the snapshots the older run had already stored', async () => {
     await syncAccount(accountId, 'cron');
     const hold = gate();
