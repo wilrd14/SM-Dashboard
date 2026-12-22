@@ -90,6 +90,14 @@ export async function claimManualSync(
   return exists ? 'rate_limited' : 'not_found';
 }
 
+/** Gives back the turn claimed at `claimedAt` when no sync came out of it. */
+export async function releaseManualSync(accountId: string, claimedAt: Date): Promise<void> {
+  await db
+    .update(socialAccount)
+    .set({ lastManualSyncAt: null })
+    .where(and(eq(socialAccount.id, accountId), eq(socialAccount.lastManualSyncAt, claimedAt)));
+}
+
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 // Makes everything that opens a run or stores its data on an account go one after the other.

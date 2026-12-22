@@ -143,7 +143,8 @@ export const es = {
       disconnectError: 'No se pudo desconectar la cuenta. Inténtalo de nuevo.',
       syncSuccess: 'Sincronización completada.',
       syncErrors: {
-        RATE_LIMITED: 'Ya se sincronizó hace poco. Podrás volver a intentarlo en unos minutos.',
+        RATE_LIMITED:
+          'La cuenta se está sincronizando o ya se sincronizó hace poco. Vuelve a intentarlo en unos minutos.',
         NOT_FOUND: 'No encontramos esta cuenta. Recarga la página e inténtalo de nuevo.',
         VALIDATION: 'No pudimos validar la solicitud de sincronización.',
         UNAUTHORIZED:

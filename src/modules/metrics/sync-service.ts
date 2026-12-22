@@ -15,6 +15,7 @@ import {
   isRunOpen,
   listAccountsDueForSync,
   markSynced,
+  releaseManualSync,
   startSyncRun,
   upsertDailyMetrics,
   upsertPostsWithSnapshots,
@@ -261,7 +262,7 @@ export async function runScheduledSync(now: Date = new Date()): Promise<Schedule
 /**
  * "Sincronizar ahora": syncs one of the user's accounts at most once every 5 minutes.
  * Another user's account is `NOT_FOUND`; a second request within 5 minutes, or one
- * while the account is already syncing, is `RATE_LIMITED`.
+ * while the account is already syncing, is `RATE_LIMITED`. The latter does not use up the turn.
  */
 export async function requestManualSync(
   userId: string,
@@ -282,6 +283,7 @@ export async function requestManualSync(
   }
   const result = await syncAccount(accountId, 'manual', now);
   if (result.ok && result.data.skipped) {
+    await releaseManualSync(accountId, now);
     return err(appError('RATE_LIMITED', 'The account is already syncing'));
   }
   return result;

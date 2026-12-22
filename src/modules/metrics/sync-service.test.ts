@@ -13,6 +13,7 @@ const repo = vi.hoisted(() => ({
   isRunOpen: vi.fn<typeof WriteRepository.isRunOpen>(),
   listAccountsDueForSync: vi.fn<typeof WriteRepository.listAccountsDueForSync>(),
   markSynced: vi.fn<typeof WriteRepository.markSynced>(),
+  releaseManualSync: vi.fn<typeof WriteRepository.releaseManualSync>(),
   startSyncRun: vi.fn<typeof WriteRepository.startSyncRun>(),
   upsertDailyMetrics: vi.fn<typeof WriteRepository.upsertDailyMetrics>(),
   upsertPostsWithSnapshots: vi.fn<typeof WriteRepository.upsertPostsWithSnapshots>(),

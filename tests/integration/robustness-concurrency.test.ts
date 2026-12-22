@@ -154,6 +154,20 @@ describe('concurrent requests on one account', () => {
     expect(await client`select 1 from notification where user_id = ${USER}`).toHaveLength(0);
   });
 
+  it('syncAccountNow can be used again as soon as the run that blocked it ends', async () => {
+    const accountId = accountIds[0] ?? '';
+    const { runId } = await startSyncRun(accountId, 'cron', new Date());
+    const blocked = await five(() => syncAccountNow({ accountId }));
+    expect(blocked.map((result) => !result.ok && result.error.code)).toEqual(
+      Array(RUNS).fill('RATE_LIMITED'),
+    );
+    await finishSyncRun(runId, { status: 'error', errorCode: 'INTERNAL', errorMessage: 'x' });
+
+    expect(await syncAccountNow({ accountId })).toMatchObject({ ok: true });
+    expect(await syncAccountNow({ accountId })).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect((await syncRuns(accountId)).map((run) => run.status)).toEqual(['error', 'success']);
+  });
+
   it('syncAccountNow runs once and answers RATE_LIMITED to the other four', async () => {
     const accountId = accountIds[0] ?? '';
     const results = await five(() => syncAccountNow({ accountId }));
