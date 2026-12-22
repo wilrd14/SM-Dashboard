@@ -6,6 +6,7 @@ import { listAccounts } from '@/modules/accounts/service';
 import { requireUser } from '@/modules/auth/session';
 import { AccountsTable } from '@/modules/metrics/components/accounts-table';
 import { DashboardOverview } from '@/modules/metrics/components/dashboard-overview';
+import { exportHref } from '@/modules/metrics/components/dashboard-url';
 import { formatPeriod } from '@/modules/metrics/components/format';
 import { LoadError } from '@/modules/metrics/components/load-error';
 import { PlatformFilter } from '@/modules/metrics/components/platform-filter';
@@ -78,10 +79,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             selected={platforms}
             options={PLATFORMS.filter((platform) => owned.has(platform))}
           />
-          {/* Export arrives with T-032. */}
-          <Button variant="secondary" size="sm" disabled className="min-h-11 md:min-h-8">
-            <Download aria-hidden className="size-4" strokeWidth={1.5} />
-            {es.pages.dashboard.exportCsv}
+          <Button asChild variant="secondary" size="sm" className="min-h-11 md:min-h-8">
+            <a href={exportHref(current, platforms)}>
+              <Download aria-hidden className="size-4" strokeWidth={1.5} />
+              {es.pages.dashboard.exportCsv}
+            </a>
           </Button>
         </div>
       </header>
