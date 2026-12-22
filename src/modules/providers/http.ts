@@ -51,16 +51,29 @@ function kindForStatus(status: number): ProviderError['kind'] {
   return 'permanent';
 }
 
-// Machine codes of an error body: numbers, or letters without digits so a token cannot match.
-const ERROR_CODES =
-  /"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\s*:\s*(?:"[A-Za-z_]{1,40}"|\d{1,9}\b)/g;
+// Text codes kept from an error body. Any other text is dropped, so add here the codes a new
+// adapter needs to diagnose its failures.
+const KNOWN_CODES = [
+  // OAuth 2.0, https://www.rfc-editor.org/rfc/rfc6749#section-5.2 and rfc6750#section-3.1
+  'invalid_request|invalid_client|invalid_grant|unauthorized_client|unsupported_grant_type',
+  'invalid_scope|invalid_token|insufficient_scope',
+  // Meta, https://developers.facebook.com/docs/graph-api/guides/error-handling
+  'OAuthException',
+  // Google, https://cloud.google.com/apis/design/errors#handling_errors
+  'INVALID_ARGUMENT|FAILED_PRECONDITION|UNAUTHENTICATED|PERMISSION_DENIED|NOT_FOUND',
+  'RESOURCE_EXHAUSTED|INTERNAL|UNAVAILABLE',
+].join('|');
+const ERROR_CODES = new RegExp(
+  `"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\\s*:\\s*(?:"(?:${KNOWN_CODES})"|\\d{1,9}\\b)`,
+  'g',
+);
 
 /** Status and error codes only: the rest of the body can repeat the token or a post's text. */
 async function readErrorMessage(response: Response): Promise<string> {
   const status = `HTTP ${response.status}`;
   try {
     const codes = (await response.text()).match(ERROR_CODES) ?? [];
-    return [status, ...codes.slice(0, 5)].join(' ').replaceAll('"', '');
+    return [status, ...codes.slice(0, 5).map((code) => code.replace(/["\s]/g, ''))].join(' ');
   } catch {
     return status;
   }

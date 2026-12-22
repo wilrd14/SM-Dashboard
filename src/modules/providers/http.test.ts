@@ -93,6 +93,24 @@ describe('providerFetch', () => {
     });
   });
 
+  it('drops free words and tokens made only of letters under any code key', async () => {
+    const keys = ['error', 'type', 'code', 'error_subcode', 'status', 'reason', 'serviceErrorCode'];
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(400, JSON.stringify(keys.map((key) => ({ [key]: 'SecretWord' })))),
+    );
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      message: 'HTTP 400',
+    });
+  });
+
+  it('keeps the known codes of each network', async () => {
+    const body = '{"error": "invalid_grant", "status": "PERMISSION_DENIED", "code": 65600}';
+    const fetchImpl = vi.fn(async () => jsonResponse(400, body));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      message: 'HTTP 400 error:invalid_grant status:PERMISSION_DENIED code:65600',
+    });
+  });
+
   it('maps a timeout to kind temporary', async () => {
     const fetchImpl = vi.fn((_input: string | URL | Request, init?: RequestInit) => {
       return new Promise<Response>((_resolve, reject) => {
