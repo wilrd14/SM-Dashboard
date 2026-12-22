@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { logger } from '@/shared/lib/logger';
+
 import type { ExternalPostData, TokenSet } from '../types';
 import { apiGet, pagedGet, unlessPermanent } from './api';
 import {
@@ -72,6 +74,15 @@ function pagePost(post: z.output<typeof pagePostSchema>): ExternalPostData {
   };
 }
 
+/** Posts of all the pages, without those that lack required data. */
+function validPosts<Post>(pages: { data: (Post | null)[] }[]): Post[] {
+  const posts = pages.flatMap(({ data }) => data);
+  const valid = posts.filter((post) => post !== null);
+  const count = posts.length - valid.length;
+  if (count > 0) logger.warn('Meta posts without the required data skipped', { count });
+  return valid;
+}
+
 /** Values of a post's insights by metric name. */
 async function fetchPostInsights(
   accessToken: string,
@@ -79,12 +90,7 @@ async function fetchPostInsights(
   params: Record<string, string>,
 ): Promise<Record<string, number | undefined>> {
   const { data } = await apiGet(`${postId}/insights`, params, accessToken, metricsSchema);
-  return Object.fromEntries(
-    data.map(({ name, values }) => {
-      const value = values[0]?.value;
-      return [name, typeof value === 'number' ? value : undefined];
-    }),
-  );
+  return Object.fromEntries(data.map(({ name, values }) => [name, values[0]?.value]));
 }
 
 /** Adds the insights to each post. A post whose insights Meta refuses keeps its other data. */
@@ -110,7 +116,7 @@ export async function fetchInstagramPosts(
 ): Promise<ExternalPostData[]> {
   const params = { fields: IG_MEDIA_FIELDS, since: unixSeconds(since) };
   const pages = await pagedGet(`${id}/media`, params, accessToken, instagramMediaListSchema);
-  const posts = pages.flatMap(({ data }) => data).map(instagramPost);
+  const posts = validPosts(pages).map(instagramPost);
   return withInsights(
     posts.filter(({ publishedAt }) => publishedAt >= since),
     async (postId): Promise<PostMetrics> => {
@@ -132,7 +138,7 @@ export async function fetchPagePosts(
 ): Promise<ExternalPostData[]> {
   const params = { fields: PAGE_POST_FIELDS, since: unixSeconds(since) };
   const pages = await pagedGet(`${id}/published_posts`, params, accessToken, pagePostsSchema);
-  const posts = pages.flatMap(({ data }) => data).map(pagePost);
+  const posts = validPosts(pages).map(pagePost);
   return withInsights(
     posts.filter(({ publishedAt }) => publishedAt >= since),
     async (postId): Promise<PostMetrics> => {

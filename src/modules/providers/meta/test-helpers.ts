@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 
+import { logger } from '@/shared/lib/logger';
+
 import { ProviderError, type TokenSet } from '../types';
 import insights from './__fixtures__/insights.json';
 import facebookPostInsights from './__fixtures__/fb-post-insights.json';
@@ -9,6 +11,7 @@ import instagramProfile from './__fixtures__/instagram-profile.json';
 import longToken from './__fixtures__/long-token.json';
 import pagePosts from './__fixtures__/page-posts.json';
 import pages from './__fixtures__/pages.json';
+import permissions from './__fixtures__/permissions.json';
 import shortToken from './__fixtures__/short-token.json';
 
 export const env: { current: Record<string, string> } = { current: {} };
@@ -34,7 +37,9 @@ export function setupFakeMeta(): void {
     env.current = { META_APP_ID: 'fixture-app', META_APP_SECRET: 'fixture-secret' };
     calls.length = 0;
     replies.clear();
+    vi.spyOn(logger, 'warn').mockReset();
     reply('oauth/access_token', { body: shortToken }, { body: longToken });
+    reply('me/permissions', { body: permissions });
     reply('me/accounts', { body: pages });
     reply('/ig-1', { body: instagramProfile });
     reply('/insights', { body: insights });

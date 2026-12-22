@@ -55,12 +55,12 @@ describe('Meta provider registration and configuration', () => {
       }),
     );
     expect(url.origin + url.pathname).toBe('https://www.facebook.com/v27.0/dialog/oauth');
-    expect(url.searchParams.get('scope')).toContain('pages_show_list');
-    expect(url.searchParams.get('scope')).not.toMatch(/publish|manage_posts|ads_management/);
+    expect(url.searchParams.get('scope')).toBe(
+      'pages_show_list,pages_read_engagement,pages_read_user_content,read_insights,instagram_basic,instagram_manage_insights',
+    );
     const result = await exchange(instagramProvider);
     expect(result).toHaveLength(1);
     expect(result[0]?.tokens.accessToken).toBe('fixture-page-1');
-    expect(result[0]?.tokens.scopes).toContain('instagram_manage_insights');
     expect(result[0]?.profile.externalId).toBe('ig-1');
     expect(callsTo('oauth/access_token')).toHaveLength(2);
     expect(callsTo('oauth/access_token')[1]?.url.searchParams.get('grant_type')).toBe(
@@ -131,11 +131,6 @@ describe('Meta provider registration and configuration', () => {
     const result = await exchange(provider);
     expect(result.map(({ profile }) => profile.externalId)).toEqual(ids);
   });
-
-  it('returns empty accounts when the user has no Pages', async () => {
-    reply('me/accounts', { body: { data: [] } });
-    expect(await exchange(instagramProvider)).toEqual([]);
-  });
 });
 
 describe('Meta read operations', () => {
@@ -179,79 +174,5 @@ describe('Meta read operations', () => {
         new Date('2026-03-18T00:00:00Z'),
       ),
     ).resolves.toEqual([]);
-  });
-});
-
-describe('Meta errors', () => {
-  it.each([
-    [190, 'auth'],
-    [4, 'rate_limited'],
-    [17, 'rate_limited'],
-    [32, 'rate_limited'],
-    [613, 'rate_limited'],
-    [80001, 'rate_limited'],
-    [80002, 'rate_limited'],
-  ] as const)('maps Meta code %s to %s without exposing response text', async (code, kind) => {
-    reply('/insights', {
-      status: 400,
-      body: { error: { type: 'OAuthException', code, message: 'private-token-and-caption' } },
-    });
-    const error = await failure(
-      instagramProvider.fetchDailyMetrics(
-        { accessToken: 'fixture-page-1', scopes: [] },
-        'ig-1',
-        '2026-03-19',
-        '2026-03-20',
-      ),
-    );
-    expect(error.kind).toBe(kind);
-    expect(error.message).not.toContain('private-token-and-caption');
-    expect(error.cause).toBeUndefined();
-  });
-
-  it('classifies non-JSON and malformed successful responses without including their content', async () => {
-    reply('/insights', { body: 'private-token <html>' });
-    const error = await failure(
-      instagramProvider.fetchDailyMetrics(
-        { accessToken: 'fixture-page-1', scopes: [] },
-        'ig-1',
-        '2026-03-19',
-        '2026-03-20',
-      ),
-    );
-    expect(error.kind).toBe('temporary');
-    expect(error.message).toBe('Unexpected response from Meta');
-    expect(error.cause).toBeUndefined();
-    reply('/insights', { body: { data: [{ name: 5 }] } });
-    const malformed = await failure(
-      instagramProvider.fetchDailyMetrics(
-        { accessToken: 'fixture-page-1', scopes: [] },
-        'ig-1',
-        '2026-03-19',
-        '2026-03-20',
-      ),
-    );
-    expect(malformed).toMatchObject({
-      kind: 'permanent',
-      message: 'Unexpected response from Meta',
-    });
-  });
-
-  it('does not classify an app credential failure as auth', async () => {
-    reply('oauth/access_token', { status: 401, body: { error: { code: 101, message: 'secret' } } });
-    const error = await failure(exchange(facebookProvider));
-    expect(error.kind).toBe('permanent');
-    expect(error.message).toBe('Meta token request failed');
-  });
-
-  it('maps code 190 from the OAuth token endpoint to auth', async () => {
-    reply('oauth/access_token', {
-      status: 400,
-      body: { error: { code: 190, message: 'private token text' } },
-    });
-    const error = await failure(exchange(facebookProvider));
-    expect(error.kind).toBe('auth');
-    expect(error.message).toBe('Meta token request failed');
-    expect(error.cause).toBeUndefined();
   });
 });

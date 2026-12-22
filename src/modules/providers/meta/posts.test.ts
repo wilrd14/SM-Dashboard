@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { logger } from '@/shared/lib/logger';
+
 import { facebookProvider, instagramProvider } from '.';
 import instagramMedia from './__fixtures__/ig-media.json';
 import instagramPostInsights from './__fixtures__/ig-media-insights.json';
@@ -73,17 +75,73 @@ describe.each(NETWORKS)('$platform posts', ({ list, post, insights, views, fetch
     expect((await failure(fetchPosts())).kind).toBe(kind);
   });
 
-  it('follows the cursor while there is a next page', async () => {
-    const next = 'https://graph.facebook.com/next';
+  it('follows `next` without cursors, with its parameters but not its token', async () => {
+    const query = 'fields=id&limit=100&until=1773900000&access_token=fixture-secret';
     reply(
       list,
-      { body: { data: [{ ...post, id: 'post-0' }], paging: { cursors: { after: 'a' }, next } } },
+      {
+        body: {
+          data: [{ ...post, id: 'post-0' }],
+          paging: { next: `https://other.test/private?${query}` },
+        },
+      },
       { body: { data: [{ ...post, id: 'post-1' }], paging: { cursors: { after: 'b' } } } },
     );
     reply('/insights', { body: insights });
     const result = await fetchPosts();
     expect(result.map(({ externalId }) => externalId)).toEqual(['post-0', 'post-1']);
+    const [first, second] = callsTo(list);
+    expect(callsTo(list)).toHaveLength(2);
+    expect(second?.url.origin).toBe('https://graph.facebook.com');
+    expect(second?.url.pathname).toBe(first?.url.pathname);
+    expect(Object.fromEntries(second?.url.searchParams ?? [])).toEqual({
+      fields: 'id',
+      limit: '100',
+      until: '1773900000',
+    });
+    expect(second?.init.headers).toEqual({ authorization: `Bearer ${TOKENS.accessToken}` });
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('goes on after an empty page that has a next one', async () => {
+    reply(
+      list,
+      { body: { data: [], paging: { next: 'https://graph.facebook.com/next?after=a' } } },
+      { body: { data: [post] } },
+    );
+    expect(await fetchPosts()).toHaveLength(1);
     expect(callsTo(list).map(({ url }) => url.searchParams.get('after'))).toEqual([null, 'a']);
+  });
+
+  it('drops only the posts without a required field, and warns how many', async () => {
+    const data = [
+      { ...post, id: 'post-0', permalink: undefined, permalink_url: undefined },
+      { ...post, id: 'post-1' },
+      { ...post, id: 'post-2', timestamp: null, created_time: null },
+      null,
+    ];
+    reply(list, { body: { data } });
+    expect((await fetchPosts()).map(({ externalId }) => externalId)).toEqual(['post-1']);
+    expect(vi.mocked(logger.warn).mock.calls).toEqual([
+      ['Meta posts without the required data skipped', { count: 3 }],
+    ]);
+  });
+
+  it('keeps a post whose pictures are not a URL', async () => {
+    const pictures = { media_url: '', thumbnail_url: 'none', full_picture: '' };
+    reply(list, { body: { data: [{ ...post, ...pictures }] } });
+    const [result] = await fetchPosts();
+    expect(result?.externalId).toBe(post?.id);
+    expect(result?.thumbnailUrl).toBeUndefined();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('still fails when the answer is not a list', async () => {
+    reply(list, { body: { data: 'private text' } });
+    expect(await failure(fetchPosts())).toMatchObject({
+      kind: 'permanent',
+      message: 'Unexpected response from Meta',
+    });
   });
 
   it('leaves out the posts from before the range', async () => {
@@ -93,11 +151,25 @@ describe.each(NETWORKS)('$platform posts', ({ list, post, insights, views, fetch
     expect(callsTo('/insights')).toHaveLength(0);
   });
 
-  it('stops at the page cap', async () => {
-    const next = 'https://graph.facebook.com/next';
-    reply(list, { body: { data: [], paging: { cursors: { after: 'a' }, next } } });
+  it('stops at the page cap and warns that there were more', async () => {
+    const next = 'https://graph.facebook.com/next?after=a&access_token=fixture-secret';
+    reply(list, { body: { data: [], paging: { next } } });
     await fetchPosts();
     expect(callsTo(list)).toHaveLength(10);
+    const path = callsTo(list)[0]?.url.pathname.replace('/v27.0/', '');
+    expect(vi.mocked(logger.warn).mock.calls).toEqual([
+      ['Meta list cut at the page cap', { path, pages: 10 }],
+    ]);
+  });
+
+  it('does not warn when the last page allowed is the last one', async () => {
+    const more = {
+      body: { data: [], paging: { next: 'https://graph.facebook.com/next?after=a' } },
+    };
+    reply(list, ...Array.from({ length: 9 }, () => more), { body: { data: [] } });
+    await fetchPosts();
+    expect(callsTo(list)).toHaveLength(10);
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 });
 

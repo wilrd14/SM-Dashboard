@@ -2,24 +2,29 @@ import { z } from 'zod';
 
 import { getEnv } from '@/shared/config/env';
 
-import { providerFetch } from '../http';
 import { ProviderError, type SocialProvider, type TokenSet } from '../types';
-import { GRAPH_VERSION, pagedGet, parseJson } from './api';
-import { accountsSchema, tokenSchema } from './schemas';
+import { GRAPH_VERSION, metaFetch, pagedGet, parseJson } from './api';
+import { accountsSchema, permissionsSchema, tokenSchema } from './schemas';
 
 // Login dialog and code exchange: https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/
 const AUTH_URL = `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth`;
 const TOKEN_URL = `https://graph.facebook.com/${GRAPH_VERSION}/oauth/access_token`;
 // Page-linked Instagram uses Facebook Login and the instagram_* permission family:
 // https://developers.facebook.com/documentation/instagram-platform/overview
-const SCOPES = [
-  'pages_show_list',
-  'pages_read_engagement',
-  'pages_read_user_content',
-  'read_insights',
-  'instagram_basic',
-  'instagram_manage_insights',
-];
+const SCOPES = {
+  facebook: [
+    'pages_show_list',
+    'pages_read_engagement',
+    'pages_read_user_content',
+    'read_insights',
+  ],
+  instagram: [
+    'pages_show_list',
+    'pages_read_engagement',
+    'instagram_basic',
+    'instagram_manage_insights',
+  ],
+};
 const pageRefreshSchema = z.object({
   userAccessToken: z.string().min(1),
   pageId: z.string().min(1),
@@ -45,7 +50,7 @@ export const getAuthorizationUrl: SocialProvider['getAuthorizationUrl'] = (p) =>
     redirect_uri: p.redirectUri,
     response_type: 'code',
     state: p.state,
-    scope: SCOPES.join(','),
+    scope: [...new Set([...SCOPES.facebook, ...SCOPES.instagram])].join(','),
   }).toString();
   return url.toString();
 };
@@ -60,30 +65,32 @@ async function requestToken(params: Record<string, string>): Promise<z.output<ty
   })) {
     url.searchParams.set(key, value);
   }
-  let response: Response;
-  try {
-    response = await providerFetch(url, { method: 'GET' });
-  } catch (error) {
-    if (error instanceof ProviderError) {
-      const kind = /\bcode:190\b/.test(error.message)
-        ? 'auth'
-        : error.kind === 'auth'
-          ? 'permanent'
-          : error.kind;
-      throw new ProviderError(kind, 'Meta token request failed', {
-        status: error.status,
-        retryAfterSeconds: error.retryAfterSeconds,
-      });
-    }
-    throw error;
+  return parseJson(await metaFetch(url), tokenSchema);
+}
+
+/** Permissions the user granted. Fails when one that the network needs is missing. */
+async function fetchGrantedScopes(
+  userAccessToken: string,
+  platform: keyof typeof SCOPES,
+): Promise<string[]> {
+  // The token answer does not list them: https://developers.facebook.com/docs/graph-api/reference/user/permissions/
+  const lists = await pagedGet('me/permissions', {}, userAccessToken, permissionsSchema);
+  const granted = lists
+    .flatMap(({ data }) => data)
+    .filter(({ status }) => status === 'granted')
+    .map(({ permission }) => permission);
+  const missing = SCOPES[platform].filter((scope) => !granted.includes(scope));
+  if (missing.length > 0) {
+    throw new ProviderError('auth', `Meta permissions not granted: ${missing.join(', ')}`);
   }
-  return parseJson(response, tokenSchema);
+  return granted;
 }
 
 // Long-lived user tokens last 60 days and can be refreshed: https://developers.facebook.com/documentation/instagram-platform/overview#authentication-and-authorization
 /** Exchanges the login code and upgrades it to the long-lived user token used to retrieve Pages. */
 export async function exchangeUserToken(
   p: Parameters<SocialProvider['exchangeCode']>[0],
+  platform: keyof typeof SCOPES,
 ): Promise<TokenSet> {
   const shortLived = await requestToken({
     code: p.code,
@@ -98,7 +105,7 @@ export async function exchangeUserToken(
     expiresAt: longLived.expires_in
       ? new Date(Date.now() + longLived.expires_in * 1000)
       : undefined,
-    scopes: longLived.scope?.split(/[\s,]+/).filter(Boolean) ?? [],
+    scopes: await fetchGrantedScopes(longLived.access_token, platform),
   };
 }
 
@@ -135,6 +142,6 @@ export async function refreshTokens(tokens: TokenSet): Promise<TokenSet> {
   return {
     accessToken: page.access_token,
     refreshToken: makePageRefreshToken(refreshed.access_token, page.id),
-    scopes: refreshed.scope?.split(/[\s,]+/).filter(Boolean) ?? tokens.scopes,
+    scopes: tokens.scopes,
   };
 }
