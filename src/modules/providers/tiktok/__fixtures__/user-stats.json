@@ -1,0 +1,15 @@
+{
+  "data": {
+    "user": {
+      "follower_count": 15420,
+      "following_count": 120,
+      "likes_count": 98500,
+      "video_count": 42
+    }
+  },
+  "error": {
+    "code": "ok",
+    "message": "",
+    "log_id": "20260320000000FIXTURE2"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "accessTokenInvalid": {
+    "data": {},
+    "error": {
+      "code": "access_token_invalid",
+      "message": "The access token act.secret is invalid or not found.",
+      "log_id": "20260320000000ERR1"
+    }
+  },
+  "scopeNotAuthorized": {
+    "data": {},
+    "error": {
+      "code": "scope_not_authorized",
+      "message": "The user did not authorize the scope required.",
+      "log_id": "20260320000000ERR2"
+    }
+  },
+  "scopePermissionMissed": {
+    "data": {},
+    "error": {
+      "code": "scope_permission_missed",
+      "message": "The access token is valid, but lacks scope permission.",
+      "log_id": "20260320000000ERR3"
+    }
+  },
+  "rateLimitExceeded": {
+    "data": {},
+    "error": {
+      "code": "rate_limit_exceeded",
+      "message": "The API rate limit was exceeded.",
+      "log_id": "20260320000000ERR4"
+    }
+  },
+  "invalidParams": {
+    "data": {},
+    "error": {
+      "code": "invalid_params",
+      "message": "One or more parameters are invalid.",
+      "log_id": "20260320000000ERR5"
+    }
+  },
+  "internalError": {
+    "data": {},
+    "error": {
+      "code": "internal_error",
+      "message": "Internal server error on TikTok.",
+      "log_id": "20260320000000ERR6"
+    }
+  },
+  "unknownBodyError": {
+    "data": {},
+    "error": {
+      "code": "unlisted_secret_code",
+      "message": "Leaked token act.secret",
+      "log_id": "20260320000000ERR7"
+    }
+  },
+  "invalidGrant": {
+    "error": "invalid_grant",
+    "error_description": "Refresh token is expired or revoked.",
+    "log_id": "20260320000000ERR8"
+  },
+  "invalidClient": {
+    "error": "invalid_client",
+    "error_description": "Client key or secret is invalid.",
+    "log_id": "20260320000000ERR9"
+  },
+  "temporarilyUnavailable": {
+    "error": "temporarily_unavailable",
+    "error_description": "Service is temporarily unavailable.",
+    "log_id": "20260320000000ERR10"
+  },
+  "serverError": {
+    "error": "server_error",
+    "error_description": "Unexpected server error.",
+    "log_id": "20260320000000ERR11"
+  }
+}

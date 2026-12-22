@@ -90,6 +90,11 @@ const KNOWN_CODES = [
   'TOO_MANY_REQUESTS|INTERNAL_SERVER_ERROR|SERVICE_UNAVAILABLE',
   // LinkedIn Video Analytics, https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/video-analytics-api
   'INVALID_REQUEST|UNAUTHORIZED|FORBIDDEN',
+  // TikTok OAuth, https://developers.tiktok.com/doc/oauth-user-access-token-management/
+  'server_error|temporarily_unavailable',
+  // TikTok Display API v2, https://developers.tiktok.com/doc/tiktok-api-v2-error-handling/
+  'access_token_invalid|scope_not_authorized|scope_permission_missed|rate_limit_exceeded',
+  'invalid_params|invalid_param|internal_error',
 ].join('|');
 const ERROR_CODES = new RegExp(
   `"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\\s*:\\s*(?:"(?:${KNOWN_CODES})"|\\d{1,9}\\b)`,

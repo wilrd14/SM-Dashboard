@@ -1,0 +1,31 @@
+{
+  "data": {
+    "videos": [
+      {
+        "id": "7000000000000000001",
+        "create_time": 1773993600,
+        "cover_image_url": "https://example.com/cover-1.jpg",
+        "share_url": "https://www.tiktok.com/@canal_de_prueba/video/7000000000000000001",
+        "video_description": "Descripción del vídeo 1",
+        "title": "Título 1",
+        "like_count": 320,
+        "comment_count": 0,
+        "share_count": 15,
+        "view_count": 4200
+      },
+      {
+        "id": "7000000000000000002",
+        "create_time": 1773129600,
+        "title": "Solo título 2",
+        "view_count": 850
+      }
+    ],
+    "cursor": 1773129600000,
+    "has_more": true
+  },
+  "error": {
+    "code": "ok",
+    "message": "",
+    "log_id": "20260320000000FIXTURE3"
+  }
+}

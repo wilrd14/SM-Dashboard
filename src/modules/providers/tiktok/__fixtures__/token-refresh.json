@@ -1,0 +1,9 @@
+{
+  "open_id": "fixture-open-id-0001",
+  "scope": "user.info.basic,user.info.profile,user.info.stats,video.list",
+  "access_token": "fixture-access-rotated",
+  "expires_in": 86400,
+  "refresh_token": "fixture-refresh-rotated",
+  "refresh_expires_in": 31536000,
+  "token_type": "Bearer"
+}
