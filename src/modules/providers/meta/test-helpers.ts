@@ -11,6 +11,7 @@ import instagramProfile from './__fixtures__/instagram-profile.json';
 import longToken from './__fixtures__/long-token.json';
 import pagePosts from './__fixtures__/page-posts.json';
 import pages from './__fixtures__/pages.json';
+import permissions from './__fixtures__/permissions.json';
 import shortToken from './__fixtures__/short-token.json';
 
 export const env: { current: Record<string, string> } = { current: {} };
@@ -38,6 +39,7 @@ export function setupFakeMeta(): void {
     replies.clear();
     vi.spyOn(logger, 'warn').mockReset();
     reply('oauth/access_token', { body: shortToken }, { body: longToken });
+    reply('me/permissions', { body: permissions });
     reply('me/accounts', { body: pages });
     reply('/ig-1', { body: instagramProfile });
     reply('/insights', { body: insights });

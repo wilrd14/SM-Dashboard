@@ -4,7 +4,6 @@ export const tokenSchema = z.object({
   access_token: z.string().min(1),
   token_type: z.string().optional(),
   expires_in: z.number().positive().optional(),
-  scope: z.string().optional(),
 });
 
 // https://developers.facebook.com/docs/graph-api/results/
@@ -25,6 +24,12 @@ export const accountsSchema = z.object({
       }),
     )
     .default([]),
+  paging: pagingSchema.optional(),
+});
+
+// https://developers.facebook.com/docs/graph-api/reference/user/permissions/
+export const permissionsSchema = z.object({
+  data: z.array(z.object({ permission: z.string(), status: z.string() })),
   paging: pagingSchema.optional(),
 });
 

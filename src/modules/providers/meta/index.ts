@@ -19,7 +19,7 @@ export const instagramProvider: SocialProvider = {
   isConfigured,
   getAuthorizationUrl,
   async exchangeCode(p) {
-    return fetchAccounts(await exchangeUserToken(p), 'instagram');
+    return fetchAccounts(await exchangeUserToken(p, 'instagram'), 'instagram');
   },
   refreshTokens,
   fetchDailyMetrics: fetchInstagramMetrics,
@@ -41,7 +41,7 @@ export const facebookProvider: SocialProvider = {
   isConfigured,
   getAuthorizationUrl,
   async exchangeCode(p) {
-    return fetchAccounts(await exchangeUserToken(p), 'facebook');
+    return fetchAccounts(await exchangeUserToken(p, 'facebook'), 'facebook');
   },
   refreshTokens,
   fetchDailyMetrics: fetchPageMetrics,

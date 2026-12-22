@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { logger } from '@/shared/lib/logger';
 
 import { facebookProvider, instagramProvider } from '.';
-import { failure, reply, setupFakeMeta } from './test-helpers';
+import permissions from './__fixtures__/permissions.json';
+import { callsTo, failure, reply, setupFakeMeta } from './test-helpers';
 
 vi.mock('@/shared/config/env', async () => {
   const { env } = await import('./test-helpers');
@@ -71,6 +72,51 @@ describe('connecting several Instagram accounts', () => {
       kind: 'temporary',
       message: 'HTTP 400 code:2',
     });
+  });
+});
+
+describe('granted permissions', () => {
+  function replyWithout(names: string[], status: string): void {
+    const data = permissions.data.map((entry) =>
+      names.includes(entry.permission) ? { ...entry, status } : entry,
+    );
+    reply('me/permissions', { body: { data } });
+  }
+
+  const FACEBOOK_ONLY = ['pages_read_user_content', 'read_insights'];
+  const INSTAGRAM_ONLY = ['instagram_basic', 'instagram_manage_insights'];
+  const SHARED = ['pages_show_list', 'pages_read_engagement'];
+
+  it.each([
+    ['Facebook', facebookProvider, INSTAGRAM_ONLY, [...SHARED, ...FACEBOOK_ONLY]],
+    ['Instagram', instagramProvider, FACEBOOK_ONLY, [...SHARED, ...INSTAGRAM_ONLY]],
+  ])('saves only the granted ones, enough for %s', async (_, provider, declined, granted) => {
+    replyWithout(declined, 'declined');
+    const [account] = await connect(provider);
+    expect(account?.tokens.scopes).toEqual(granted);
+    expect(new Headers(callsTo('me/permissions')[0]?.init.headers).get('authorization')).toBe(
+      'Bearer fixture-long',
+    );
+  });
+
+  it.each([
+    ['Facebook', facebookProvider, [...SHARED, ...FACEBOOK_ONLY]],
+    ['Instagram', instagramProvider, [...SHARED, ...INSTAGRAM_ONLY]],
+  ])('names the ones that %s needs and are missing', async (_, provider, needed) => {
+    for (const name of needed) {
+      replyWithout([name], 'declined');
+      expect(await failure(connect(provider))).toMatchObject({
+        kind: 'auth',
+        message: `Meta permissions not granted: ${name}`,
+      });
+    }
+    replyWithout(needed, 'expired');
+    expect((await failure(connect(provider))).message).toBe(
+      `Meta permissions not granted: ${needed.join(', ')}`,
+    );
+    reply('me/permissions', { body: { data: [] } });
+    expect((await failure(connect(provider))).kind).toBe('auth');
+    expect(callsTo('me/accounts')).toHaveLength(0);
   });
 });
 

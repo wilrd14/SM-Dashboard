@@ -55,12 +55,12 @@ describe('Meta provider registration and configuration', () => {
       }),
     );
     expect(url.origin + url.pathname).toBe('https://www.facebook.com/v27.0/dialog/oauth');
-    expect(url.searchParams.get('scope')).toContain('pages_show_list');
-    expect(url.searchParams.get('scope')).not.toMatch(/publish|manage_posts|ads_management/);
+    expect(url.searchParams.get('scope')).toBe(
+      'pages_show_list,pages_read_engagement,pages_read_user_content,read_insights,instagram_basic,instagram_manage_insights',
+    );
     const result = await exchange(instagramProvider);
     expect(result).toHaveLength(1);
     expect(result[0]?.tokens.accessToken).toBe('fixture-page-1');
-    expect(result[0]?.tokens.scopes).toContain('instagram_manage_insights');
     expect(result[0]?.profile.externalId).toBe('ig-1');
     expect(callsTo('oauth/access_token')).toHaveLength(2);
     expect(callsTo('oauth/access_token')[1]?.url.searchParams.get('grant_type')).toBe(
