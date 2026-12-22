@@ -49,6 +49,19 @@ describe('formatChange', () => {
     expect(formatChange(0)).toEqual({ direction: 'flat', text: '0 %' });
   });
 
+  it.each([0.0004, -0.0004, 0.00001, -0.00001])('marks %d, shown as 0 %%, as flat', (change) => {
+    expect(formatChange(change)).toEqual({ direction: 'flat', text: '0 %' });
+  });
+
+  it.each([
+    [0.0006, 'up', '+0,1 %'],
+    [-0.0006, 'down', '-0,1 %'],
+    [0.0005, 'up', '+0,1 %'],
+    [-0.0005, 'down', '-0,1 %'],
+  ])('keeps the direction of %d, shown as 0,1 %%', (change, direction, text) => {
+    expect(formatChange(change)).toEqual({ direction, text });
+  });
+
   it('returns null when there is nothing to compare', () => {
     expect(formatChange(null)).toBeNull();
   });
