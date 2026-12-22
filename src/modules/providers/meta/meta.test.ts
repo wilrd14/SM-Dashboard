@@ -38,7 +38,7 @@ function setup(): void {
     reply('/insights', { body: insights });
     reply('/media', { body: instagramMedia });
     reply('/media-1/insights', { body: instagramPostInsights });
-    reply('/feed', { body: pagePosts });
+    reply('/published_posts', { body: pagePosts });
     reply('page-1_post-1/insights', { body: facebookPostInsights });
     vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
       const url = new URL(input);
@@ -79,7 +79,7 @@ describe('Meta provider registration and configuration', () => {
     expect(instagramProvider.platform).toBe('instagram');
     expect(facebookProvider.platform).toBe('facebook');
     expect(instagramProvider.capabilities.metrics).toEqual({
-      followers: false,
+      followers: true,
       impressions: false,
       reach: true,
       engagements: false,
@@ -176,7 +176,7 @@ describe('Meta read operations', () => {
       '2026-03-19',
       '2026-03-20',
     );
-    expect(result).toEqual([{ date: '2026-03-20', reach: 42 }]);
+    expect(result).toEqual([{ date: '2026-03-19', reach: 42 }, { date: '2026-03-20', followers: 123 }]);
     expect(result[0]?.impressions).toBeUndefined();
     expect(callsTo('/insights')[0]?.url.searchParams.get('metric')).toBe('reach');
     expect(callsTo('/insights')[0]?.url.searchParams.get('metric_type')).toBe('time_series');
@@ -200,7 +200,7 @@ describe('Meta read operations', () => {
       '2026-03-19',
       '2026-03-20',
     );
-    expect(result).toEqual([{ date: '2026-03-20', followers: 4, profileViews: 6 }]);
+    expect(result).toEqual([{ date: '2026-03-19', followers: 4, profileViews: 6 }]);
     expect(result[0]?.engagements).toBeUndefined();
   });
 
@@ -219,7 +219,7 @@ describe('Meta read operations', () => {
     expect(callsTo('/media-1/insights')[0]?.url.searchParams.get('metric')).toContain('views');
   });
 
-  it('reads Facebook posts with engagement counts', async () => {
+  it('reads only published Facebook posts and maps attachments', async () => {
     const result = await facebookProvider.fetchRecentPosts(
       { accessToken: 'fixture-page-1', scopes: [] },
       'page-1',
@@ -231,6 +231,8 @@ describe('Meta read operations', () => {
       metrics: { likes: 8, comments: 2, shares: 3, views: 18 },
     });
     expect(result[0]?.metrics.impressions).toBeUndefined();
+    expect(callsTo('/published_posts')).toHaveLength(1);
+    expect(callsTo('/feed')).toHaveLength(0);
   });
 
   it('follows cursor pagination and stops at the fixed page cap', async () => {
@@ -249,7 +251,7 @@ describe('Meta read operations', () => {
   });
 
   it('returns an empty list when the feed is empty', async () => {
-    reply('/feed', { body: { data: [] } });
+    reply('/published_posts', { body: { data: [] } });
     await expect(
       facebookProvider.fetchRecentPosts(
         { accessToken: 'fixture-page-1', scopes: [] },

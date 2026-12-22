@@ -8,6 +8,7 @@ import type {
   TokenSet,
 } from '../types';
 import { apiGet, pagedGet } from './api';
+import { ProviderError } from '../types';
 import {
   exchangeUserToken,
   getAuthorizationUrl,
@@ -33,14 +34,13 @@ import {
 // Per-post insights: https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights
 // Facebook post insights: https://developers.facebook.com/docs/graph-api/reference/post/insights
 const PAGE_FIELDS = 'id,name,link,followers_count,instagram_business_account';
-const IG_PROFILE_FIELDS = 'id,username,name,profile_picture_url';
+const IG_PROFILE_FIELDS = 'id,username,name,profile_picture_url,followers_count';
 const PAGE_INSIGHTS = 'page_follows,page_views_total';
 const IG_INSIGHTS = 'reach';
 const PAGE_POST_FIELDS =
-  'id,message,created_time,permalink_url,full_picture,type,shares,reactions.limit(0).summary(true),comments.limit(0).summary(true)';
+  'id,message,created_time,permalink_url,full_picture,attachments{media_type},shares,reactions.limit(0).summary(true),comments.limit(0).summary(true)';
 const IG_MEDIA_FIELDS =
   'id,caption,timestamp,media_type,media_url,thumbnail_url,permalink,like_count,comments_count';
-const MAX_POSTS = 10;
 const IG_POST_INSIGHTS = 'views,reach,saved,shares,total_interactions';
 const FB_POST_INSIGHTS = 'post_media_view';
 
@@ -63,7 +63,7 @@ async function fetchAccounts(
   const all = pages.flatMap(({ data }) => data);
   const accounts: AuthorizedAccount[] = [];
   for (const page of platform === 'instagram' ? all : []) {
-    if (!page.instagram_business_account) continue;
+    if (!page.access_token || !page.instagram_business_account) continue;
     const ig = await apiGet(
       page.instagram_business_account.id,
       { fields: IG_PROFILE_FIELDS },
@@ -88,6 +88,7 @@ async function fetchAccounts(
     });
   }
   for (const page of platform === 'facebook' ? all : []) {
+    if (!page.access_token) continue;
     accounts.push({
       tokens: {
         ...tokens(page.access_token),
@@ -103,7 +104,7 @@ async function fetchAccounts(
       },
     });
   }
-  return accounts;
+  return [...new Map(accounts.map((account) => [account.profile.externalId, account])).values()];
 }
 
 function metricRows(
@@ -113,7 +114,8 @@ function metricRows(
   for (const metric of data) {
     for (const point of metric.values) {
       if (!point.end_time || typeof point.value !== 'number') continue;
-      const date = point.end_time.slice(0, 10);
+      // Meta's end_time marks the boundary after the measured day, so assign it to the previous UTC day.
+      const date = new Date(new Date(point.end_time).getTime() - 86400000).toISOString().slice(0, 10);
       rows.set(date, { ...rows.get(date), [metric.name]: point.value });
     }
   }
@@ -133,10 +135,15 @@ async function fetchMetrics(
       : { metric: PAGE_INSIGHTS, period: 'day', since: from, until: to };
   const result = await apiGet(`${id}/insights`, params, token.accessToken, metricsSchema);
   const rows = metricRows(result.data);
-  return [...rows].map(([date, row]): DailyAccountMetrics =>
+  const profile = platform === 'instagram'
+    ? await apiGet(id, { fields: 'id,followers_count' }, token.accessToken, instagramProfileSchema)
+    : undefined;
+  if (profile?.followers_count !== undefined) rows.set(to, { ...rows.get(to), followers_count: profile.followers_count });
+  return [...rows].filter(([date]) => date >= from && date <= to).map(([date, row]): DailyAccountMetrics =>
     platform === 'instagram'
       ? {
           date,
+          followers: row.followers_count,
           reach: row.reach,
         }
       : {
@@ -163,13 +170,13 @@ function instagramPost(
 }
 
 function facebookPost(post: z.output<typeof pagePostsSchema>['data'][number]): ExternalPostData {
-  const type = post.type;
+  const type = post.attachments?.data[0]?.media_type;
   return {
     externalId: post.id,
     publishedAt: post.created_time,
     caption: post.message,
     permalink: post.permalink_url,
-    mediaType: type === 'video' ? 'video' : type === 'photo' ? 'image' : 'text',
+    mediaType: type === 'album' ? 'carousel' : type === 'video' ? 'video' : type === 'photo' ? 'image' : 'text',
     thumbnailUrl: post.full_picture,
     metrics: {
       likes: post.reactions?.summary.total_count,
@@ -236,7 +243,7 @@ function createProvider(platform: Platform): SocialProvider {
       metrics:
         platform === 'instagram'
           ? {
-              followers: false,
+              followers: true,
               impressions: false,
               reach: true,
               engagements: false,
@@ -261,7 +268,7 @@ function createProvider(platform: Platform): SocialProvider {
       return fetchMetrics(platform, token, id, from, to);
     },
     async fetchRecentPosts(token, id, since) {
-      const path = platform === 'instagram' ? `${id}/media` : `${id}/feed`;
+      const path = platform === 'instagram' ? `${id}/media` : `${id}/published_posts`;
       const params =
         platform === 'instagram'
           ? { fields: IG_MEDIA_FIELDS, since: String(Math.floor(since.getTime() / 1000)) }
@@ -271,15 +278,27 @@ function createProvider(platform: Platform): SocialProvider {
         const posts = pages
           .flatMap(({ data }) => data)
           .filter((post) => post.timestamp >= since)
-          .slice(0, MAX_POSTS);
-        return Promise.all(posts.map((post) => fetchInstagramPost(token.accessToken, post)));
+        const result: ExternalPostData[] = [];
+        for (let i = 0; i < posts.length; i += 5) {
+          result.push(...await Promise.all(posts.slice(i, i + 5).map(async (post) => {
+            try { return await fetchInstagramPost(token.accessToken, post); }
+            catch (error) { if (error instanceof ProviderError && error.kind === 'permanent') return instagramPost(post); throw error; }
+          })));
+        }
+        return result;
       }
       const pages = await pagedGet(path, params, token.accessToken, pagePostsSchema);
       const posts = pages
         .flatMap(({ data }) => data)
         .filter((post) => post.created_time >= since)
-        .slice(0, MAX_POSTS);
-      return Promise.all(posts.map((post) => fetchFacebookPost(token.accessToken, post)));
+      const result: ExternalPostData[] = [];
+      for (let i = 0; i < posts.length; i += 5) {
+        result.push(...await Promise.all(posts.slice(i, i + 5).map(async (post) => {
+          try { return await fetchFacebookPost(token.accessToken, post); }
+          catch (error) { if (error instanceof ProviderError && error.kind === 'permanent') return facebookPost(post); throw error; }
+        })));
+      }
+      return result;
     },
   };
 }

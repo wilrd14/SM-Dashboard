@@ -10,7 +10,7 @@ import { accountsSchema, tokenSchema } from './schemas';
 // Page-linked Instagram uses Facebook Login for Business and the instagram_* permission family:
 // https://developers.facebook.com/documentation/instagram-platform/overview
 // Graph API versioned login: https://developers.facebook.com/docs/graph-api/guides/versioning
-const GRAPH_VERSION = 'v27.0';
+import { GRAPH_VERSION } from './api';
 const AUTH_URL = `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth`;
 const TOKEN_URL = `https://graph.facebook.com/${GRAPH_VERSION}/oauth/access_token`;
 // Long-lived user tokens are valid for 60 days and can be refreshed: https://developers.facebook.com/documentation/instagram-platform/overview#authentication-and-authorization
@@ -132,7 +132,7 @@ export async function refreshTokens(tokens: TokenSet): Promise<TokenSet> {
     accountsSchema,
   );
   const page = pages.flatMap(({ data }) => data).find(({ id }) => id === saved.pageId);
-  if (!page) throw new ProviderError('auth', 'Meta Page is no longer available');
+  if (!page?.access_token) throw new ProviderError('auth', 'Meta Page is no longer available');
   return {
     accessToken: page.access_token,
     refreshToken: makePageRefreshToken(refreshed.access_token, page.id),

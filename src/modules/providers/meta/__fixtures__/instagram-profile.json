@@ -1,6 +1,7 @@
 {
   "id": "ig-1",
   "username": "fixture_ig",
+  "followers_count": 123,
   "name": "Fixture Instagram",
   "profile_picture_url": "https://example.com/ig.jpg"
 }

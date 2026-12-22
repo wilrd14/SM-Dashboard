@@ -86,8 +86,3 @@ export async function pagedGet<Schema extends z.ZodType>(
   return pages;
 }
 
-export function mediaType(type: string | undefined): 'text' | 'image' | 'video' | 'carousel' {
-  if (type === 'VIDEO') return 'video';
-  if (type === 'CAROUSEL_ALBUM') return 'carousel';
-  return type === 'IMAGE' ? 'image' : 'text';
-}

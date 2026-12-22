@@ -13,7 +13,7 @@ export const accountsSchema = z.object({
       z.object({
         id: z.string().min(1),
         name: z.string().optional(),
-        access_token: z.string().min(1),
+        access_token: z.string().min(1).optional(),
         link: z.url().optional(),
         followers_count: z.number().nonnegative().optional(),
         instagram_business_account: z.object({ id: z.string().min(1) }).optional(),
@@ -28,6 +28,7 @@ export const instagramProfileSchema = z.object({
   username: z.string().optional(),
   name: z.string().optional(),
   profile_picture_url: z.url().optional(),
+  followers_count: z.number().nonnegative().optional(),
 });
 
 export const metricsSchema = z.object({
@@ -73,7 +74,7 @@ export const pagePostSchema = z.object({
   created_time: z.coerce.date(),
   permalink_url: z.url(),
   full_picture: z.url().optional(),
-  type: z.enum(['status', 'photo', 'video', 'link', 'offer', 'event']).optional(),
+  attachments: z.object({ data: z.array(z.object({ media_type: z.string().optional() })).default([]) }).optional(),
   shares: z.object({ count: z.number().nonnegative() }).optional(),
   reactions: z.object({ summary: z.object({ total_count: z.number().nonnegative() }) }).optional(),
   comments: z.object({ summary: z.object({ total_count: z.number().nonnegative() }) }).optional(),
