@@ -13,16 +13,21 @@ import {
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({ notFound: () => undefined }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
-// Real repository; only `finishSyncRun` can be told to fail, as when the connection drops.
+// Real repository; `finishSyncRun` can be told to fail, as when the connection drops, and the
+// calls to `startSyncRun` are counted.
 vi.mock('@/modules/metrics/write-repository', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/modules/metrics/write-repository')>();
-  return { ...original, finishSyncRun: vi.fn(original.finishSyncRun) };
+  return {
+    ...original,
+    finishSyncRun: vi.fn(original.finishSyncRun),
+    startSyncRun: vi.fn(original.startSyncRun),
+  };
 });
 
 const cronRoute = await import('@/app/api/cron/sync-metrics/route');
 const { syncAccountNow } = await import('@/modules/metrics/actions');
 const { runScheduledSync, syncAccount } = await import('@/modules/metrics/sync-service');
-const { finishSyncRun } = await import('@/modules/metrics/write-repository');
+const { finishSyncRun, startSyncRun } = await import('@/modules/metrics/write-repository');
 const { mockProvider } = await import('@/modules/providers/mock');
 
 const USER = 'robust-sync';
@@ -56,18 +61,19 @@ async function stored() {
     from social_account a where a.user_id = ${USER}`;
 }
 
-/** Holds the first `count` network calls until all have arrived, so the runs really overlap. */
-function overlapNetworkCalls(count: number): void {
+/** Holds the network until `count` crons have reached their first account, so they overlap. */
+function overlapSyncs(count: number): void {
   const original = mockProvider.fetchDailyMetrics.bind(mockProvider);
-  let waiting = 0;
-  let release: () => void = () => undefined;
-  const allArrived = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  // The cron takes accounts that were never synced in id order.
+  const [firstId] = [...accountIds].sort();
   vi.spyOn(mockProvider, 'fetchDailyMetrics').mockImplementation(async (...args) => {
-    waiting += 1;
-    if (waiting === count) release();
-    await allArrived;
+    await vi.waitFor(
+      () => {
+        const requests = vi.mocked(startSyncRun).mock.calls.filter(([id]) => id === firstId);
+        expect(requests).toHaveLength(count);
+      },
+      { timeout: 5000 },
+    );
     return original(...args);
   });
 }
@@ -91,7 +97,7 @@ afterAll(async () => {
 
 describe('five concurrent syncs of the same accounts', () => {
   beforeEach(async () => {
-    overlapNetworkCalls(RUNS);
+    overlapSyncs(RUNS);
     const responses = await five(cron);
     for (const response of responses) {
       expect(await response.json()).toEqual({ processed: 3, succeeded: 3, failed: 0 });
@@ -104,20 +110,33 @@ describe('five concurrent syncs of the same accounts', () => {
     for (const row of rows) {
       expect(row).toMatchObject({ daily: 90, days: 90, posts: 5, keys: 5 });
       expect(row.snapshots).toBeGreaterThanOrEqual(5);
-      expect((await syncRuns(row.id)).map((run) => run.status)).toEqual(
-        Array(RUNS).fill('success'),
-      );
+      expect((await syncRuns(row.id)).map((run) => run.status)).toEqual(['success']);
     }
   });
 
-  // DEFECT (medium, RNF-05): nothing claims an account for the cron and post_metric_snapshot has
-  // no unique key, so each overlapping run adds its own snapshot (25 instead of 5 per account).
-  it.fails('store one snapshot per post', async () => {
+  it('store one snapshot per post', async () => {
     expect((await stored()).map((row) => row.snapshots)).toEqual([5, 5, 5]);
   });
 });
 
 describe('concurrent requests on one account', () => {
+  it('store one snapshot per post when they overlap and another one when repeated', async () => {
+    const accountId = accountIds[0] ?? '';
+    const snapshots = async () => (await stored()).find((row) => row.id === accountId)?.snapshots;
+    await five(() => syncAccount(accountId, 'cron'));
+    expect(await snapshots()).toBe(5);
+    await syncAccount(accountId, 'cron');
+    expect(await snapshots()).toBe(10);
+  });
+
+  it('syncAccountNow answers RATE_LIMITED, without notifying, while a run is open', async () => {
+    const accountId = accountIds[0] ?? '';
+    await client`insert into sync_run (social_account_id, trigger) values (${accountId}, 'cron')`;
+    expect(await syncAccountNow({ accountId })).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect(await syncRuns(accountId)).toMatchObject([{ status: 'running' }]);
+    expect(await client`select 1 from notification where user_id = ${USER}`).toHaveLength(0);
+  });
+
   it('syncAccountNow runs once and answers RATE_LIMITED to the other four', async () => {
     const accountId = accountIds[0] ?? '';
     const results = await five(() => syncAccountNow({ accountId }));

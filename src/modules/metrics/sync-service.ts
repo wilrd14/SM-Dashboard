@@ -124,23 +124,45 @@ async function reportFailure(target: SyncTarget, failure: SyncFailure): Promise<
   );
 }
 
+// Each step must happen even if the other one fails.
+async function recordFailure(
+  target: SyncTarget,
+  runId: string,
+  failure: SyncFailure,
+): Promise<void> {
+  try {
+    await reportFailure(target, failure);
+  } finally {
+    await finishSyncRun(runId, {
+      status: 'error',
+      errorCode: failure.code,
+      errorMessage: failure.message,
+    });
+  }
+}
+
 /**
  * Syncs one account (SYSTEM-ARCHITECTURE.md §9): opens a `sync_run`, upserts daily metrics
  * and recent posts with a snapshot, and closes the run. A failure leaves the run in `error`,
- * notifies the owner and, on an auth error, moves the account to `needs_reauth`.
+ * notifies the owner and, on an auth error, moves the account to `needs_reauth`. When another
+ * run already covers this request nothing is synced: it returns that run with `skipped`.
  */
 export async function syncAccount(
   accountId: string,
   trigger: SyncTrigger,
   now: Date = new Date(),
-): Promise<Result<{ runId: string }>> {
+): Promise<Result<{ runId: string; skipped?: true }>> {
   const target = await findSyncTarget(accountId);
   if (!target) {
     return err(appError('NOT_FOUND', 'Account not found'));
   }
-  const runId = await startSyncRun(accountId, trigger);
+  const { runId, opened } = await startSyncRun(accountId, trigger, now);
   const startedAt = Date.now();
   const fields = { runId, accountId, userId: target.userId, platform: target.platform, trigger };
+  if (!opened) {
+    logger.info('Sync skipped, another run covers it', fields);
+    return ok({ runId, skipped: true });
+  }
   try {
     await fetchAndStore(target, now);
     await finishSyncRun(runId, { status: 'success' });
@@ -159,16 +181,7 @@ export async function syncAccount(
       errorCode: failure.code,
       reason: failure.message,
     });
-    // Each step must happen even if the other one fails.
-    try {
-      await reportFailure(target, failure);
-    } finally {
-      await finishSyncRun(runId, {
-        status: 'error',
-        errorCode: failure.code,
-        errorMessage: failure.message,
-      });
-    }
+    await recordFailure(target, runId, failure);
     return err(appError(failure.code, 'Sync failed'));
   }
 }
@@ -178,7 +191,7 @@ export type ScheduledSyncSummary = { processed: number; succeeded: number; faile
 /**
  * Cron entry point: syncs up to 25 active accounts not synced in the last 6 hours. Each
  * account runs on its own, so one failure never stops the others. Also closes the runs that an
- * earlier process left open.
+ * earlier process left open. An account another run is syncing counts as succeeded.
  */
 export async function runScheduledSync(now: Date = new Date()): Promise<ScheduledSyncSummary> {
   const startedAt = Date.now();
@@ -208,7 +221,8 @@ export async function runScheduledSync(now: Date = new Date()): Promise<Schedule
 
 /**
  * "Sincronizar ahora": syncs one of the user's accounts at most once every 5 minutes.
- * Another user's account is `NOT_FOUND`; a second request within 5 minutes is `RATE_LIMITED`.
+ * Another user's account is `NOT_FOUND`; a second request within 5 minutes, or one
+ * while the account is already syncing, is `RATE_LIMITED`.
  */
 export async function requestManualSync(
   userId: string,
@@ -227,5 +241,9 @@ export async function requestManualSync(
   if (claim === 'rate_limited') {
     return err(appError('RATE_LIMITED', 'Manual sync allowed once every 5 minutes'));
   }
-  return syncAccount(accountId, 'manual', now);
+  const result = await syncAccount(accountId, 'manual', now);
+  if (result.ok && result.data.skipped) {
+    return err(appError('RATE_LIMITED', 'The account is already syncing'));
+  }
+  return result;
 }

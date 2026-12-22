@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import {
@@ -87,15 +87,48 @@ export async function claimManualSync(
   return exists ? 'rate_limited' : 'not_found';
 }
 
-export async function startSyncRun(accountId: string, trigger: SyncTrigger): Promise<string> {
-  const [row] = await db
-    .insert(syncRun)
-    .values({ socialAccountId: accountId, trigger, status: 'running' })
-    .returning({ id: syncRun.id });
-  if (!row) {
-    throw new Error('Sync run insert returned no row');
-  }
-  return row.id;
+/**
+ * Opens a run unless another one already covers the request: it is still in progress or it
+ * succeeded after `requestedAt`. Then returns that run with `opened: false`, so overlapping
+ * syncs never store the same snapshots twice (RNF-05).
+ */
+export async function startSyncRun(
+  accountId: string,
+  trigger: SyncTrigger,
+  requestedAt: Date,
+): Promise<{ runId: string; opened: boolean }> {
+  return db.transaction(async (tx) => {
+    // Locking the account makes concurrent requests decide one after the other.
+    await tx
+      .select({ id: socialAccount.id })
+      .from(socialAccount)
+      .where(eq(socialAccount.id, accountId))
+      .for('no key update');
+    const [covering] = await tx
+      .select({ id: syncRun.id })
+      .from(syncRun)
+      .where(
+        and(
+          eq(syncRun.socialAccountId, accountId),
+          or(
+            and(eq(syncRun.status, 'running'), gte(syncRun.startedAt, STALE_BEFORE)),
+            and(eq(syncRun.status, 'success'), gt(syncRun.finishedAt, requestedAt)),
+          ),
+        ),
+      )
+      .limit(1);
+    if (covering) {
+      return { runId: covering.id, opened: false };
+    }
+    const [row] = await tx
+      .insert(syncRun)
+      .values({ socialAccountId: accountId, trigger, status: 'running' })
+      .returning({ id: syncRun.id });
+    if (!row) {
+      throw new Error('Sync run insert returned no row');
+    }
+    return { runId: row.id, opened: true };
+  });
 }
 
 export async function finishSyncRun(

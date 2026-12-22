@@ -54,7 +54,7 @@ beforeEach(() => {
     handle: 'demo',
     lastSyncedAt: null,
   });
-  repo.startSyncRun.mockResolvedValue('run-1');
+  repo.startSyncRun.mockResolvedValue({ runId: 'run-1', opened: true });
   accounts.getValidTokens.mockResolvedValue({ ok: true, data: TOKENS });
 });
 
@@ -91,6 +91,17 @@ describe('syncAccount', () => {
     const result = await syncAccount(ACCOUNT_ID, 'cron', NOW);
     expect(!result.ok && result.error.code).toBe('NOT_FOUND');
     expect(repo.startSyncRun).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when another run covers the request', async () => {
+    repo.startSyncRun.mockResolvedValueOnce({ runId: 'other-run', opened: false });
+    expect(await syncAccount(ACCOUNT_ID, 'cron', NOW)).toEqual({
+      ok: true,
+      data: { runId: 'other-run', skipped: true },
+    });
+    expect(accounts.getValidTokens).not.toHaveBeenCalled();
+    expect(repo.finishSyncRun).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('fails the run with the token error code and notifies', async () => {
@@ -177,6 +188,6 @@ describe('requestManualSync', () => {
       ok: true,
       data: { runId: 'run-1' },
     });
-    expect(repo.startSyncRun).toHaveBeenCalledWith(ACCOUNT_ID, 'manual');
+    expect(repo.startSyncRun).toHaveBeenCalledWith(ACCOUNT_ID, 'manual', NOW);
   });
 });
