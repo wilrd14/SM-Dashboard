@@ -12,11 +12,16 @@ import { metricsCsv } from './csv';
 const MAX_DAYS = 366;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Day arithmetic compares `YYYY-MM-DD` as text, which breaks past year 9999 and never ends.
+const daySchema = z.iso
+  .date()
+  .refine((day) => day >= '2000-01-01' && day <= '2099-12-31', { error: 'Date out of range' });
+
 // Unlike the dashboard URL, bad values are rejected: a file with the wrong data looks valid.
 const exportQuerySchema = z
   .object({
-    from: z.iso.date(),
-    to: z.iso.date(),
+    from: daySchema,
+    to: daySchema,
     platforms: z
       .string()
       .optional()
@@ -29,6 +34,16 @@ const exportQuerySchema = z
     error: `Range must be at most ${MAX_DAYS} days`,
   });
 
+// A repeated key stays an array, so the schema rejects it instead of keeping only the last value.
+function readQuery(params: URLSearchParams): Record<string, string | string[]> {
+  return Object.fromEntries(
+    [...params].map(([key, value]) => {
+      const values = params.getAll(key);
+      return [key, values.length > 1 ? values : value];
+    }),
+  );
+}
+
 function errorResponse(error: AppError): NextResponse {
   return NextResponse.json({ error }, { status: httpStatusFor(error.code) });
 }
@@ -38,7 +53,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await requireUser({ mode: 'action' });
   if (!session.ok) return errorResponse(session.error);
 
-  const query = exportQuerySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
+  const query = exportQuerySchema.safeParse(readQuery(request.nextUrl.searchParams));
   if (!query.success) {
     const fields = Object.fromEntries(
       query.error.issues.map((issue) => [String(issue.path[0]), issue.message]),

@@ -72,6 +72,7 @@ describe('GET /api/export/metrics', () => {
     expect(response.headers.get('content-disposition')).toBe(
       'attachment; filename="sm-dashboard-metricas-2026-02-28-2026-03-02.csv"',
     );
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
     const bytes = new Uint8Array(await response.arrayBuffer());
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(new TextDecoder().decode(bytes).trimEnd().split('\r\n')).toEqual([
@@ -103,6 +104,12 @@ describe('GET /api/export/metrics', () => {
     '?from=2026-02-30&to=2026-03-01',
     '?from=2026-03-02&to=2026-03-01',
     '?from=2026-03-01&to=2026-03-02&platforms=myspace',
+    '?from=0000-01-01&to=0000-01-02',
+    '?from=9999-12-30&to=9999-12-31',
+    '?from=1999-12-31&to=2000-01-01',
+    '?from=2099-12-31&to=2100-01-01',
+    '?from=2026-03-01&to=2026-03-02&platforms=instagram&platforms=x',
+    '?from=2026-02-28&from=2026-03-01&to=2026-03-02',
   ])('rejects the invalid query %j', async (query) => {
     const response = await GET(request(query));
     expect(response.status).toBe(400);
