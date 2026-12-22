@@ -1,0 +1,10 @@
+{
+  "kind": "youtube#playlistItemListResponse",
+  "nextPageToken": "PAGE2",
+  "pageInfo": { "totalResults": 6, "resultsPerPage": 50 },
+  "items": [
+    { "contentDetails": { "videoId": "video-0001", "videoPublishedAt": "2026-03-20T10:00:00Z" } },
+    { "contentDetails": { "videoId": "video-0002", "videoPublishedAt": "2026-03-10T10:00:00Z" } },
+    { "contentDetails": { "videoId": "video-gone" } }
+  ]
+}

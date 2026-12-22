@@ -1,0 +1,200 @@
+import {
+  ProviderError,
+  type DailyAccountMetrics,
+  type ExternalPostData,
+  type ExternalProfile,
+  type SocialProvider,
+} from '../types';
+import { apiGet, NO_CHANNEL } from './api';
+import { exchangeCodeForTokens, getAuthorizationUrl, isConfigured, refreshTokens } from './oauth';
+import {
+  channelSnippetsSchema,
+  channelStatisticsSchema,
+  channelUploadsSchema,
+  dailyReportSchema,
+  uploadsPageSchema,
+  videosSchema,
+  type Video,
+} from './schemas';
+
+// Data API quota: 10,000 units a day for the whole project, reset at midnight Pacific Time. Each
+// call below costs 1 unit, and so does each extra page (`search.list` allows only 100 calls a day):
+// https://developers.google.com/youtube/v3/determine_quota_cost
+//
+//   connect                      1  channels
+//   sync, up to 50 new videos    4  channels x2 + playlistItems + videos
+//   each further page of 50     +2  playlistItems + videos, at most 22 in total
+//
+// The first sync (90 days) and the next ones (30 days) differ only in the number of pages.
+const DATA_API = 'https://youtube.googleapis.com/youtube/v3';
+// https://developers.google.com/youtube/v3/docs/channels/list
+const CHANNELS_URL = `${DATA_API}/channels`;
+// https://developers.google.com/youtube/v3/docs/playlistItems/list
+const PLAYLIST_ITEMS_URL = `${DATA_API}/playlistItems`;
+// https://developers.google.com/youtube/v3/docs/videos/list
+const VIDEOS_URL = `${DATA_API}/videos`;
+// https://developers.google.com/youtube/analytics/reference/reports/query
+// Its quota is separate, 1 unit per call: https://developers.google.com/youtube/analytics/data_model#quota-usage
+const REPORTS_URL = 'https://youtubeanalytics.googleapis.com/v2/reports';
+
+/** Maximum of both playlistItems.list and the ids of videos.list. */
+const PAGE_SIZE = '50';
+// shortcut: at most 500 videos per sync, raise it if a channel uploads more than that in 90 days.
+const MAX_PAGES = 10;
+
+function thumbnailUrl(thumbnails: Video['snippet']['thumbnails']): string | undefined {
+  return (thumbnails.medium ?? thumbnails.high ?? thumbnails.default)?.url;
+}
+
+function firstChannel<Channel>(items: Channel[], missingMessage: string): Channel {
+  const [channel] = items;
+  if (!channel) {
+    throw new ProviderError('permanent', missingMessage);
+  }
+  return channel;
+}
+
+async function fetchProfile(accessToken: string): Promise<ExternalProfile> {
+  const params = { part: 'snippet', mine: 'true' };
+  const { items } = await apiGet(CHANNELS_URL, params, accessToken, channelSnippetsSchema);
+  const { id, snippet } = firstChannel(items, NO_CHANNEL);
+  return {
+    externalId: id,
+    handle: snippet.customUrl?.replace(/^@/, '') || snippet.title,
+    displayName: snippet.title,
+    avatarUrl: thumbnailUrl(snippet.thumbnails),
+    profileUrl: `https://www.youtube.com/channel/${id}`,
+  };
+}
+
+/** Current subscribers, rounded by YouTube to three significant figures. */
+async function fetchSubscribers(accessToken: string, id: string): Promise<number | undefined> {
+  const params = { part: 'statistics', id };
+  const { items } = await apiGet(CHANNELS_URL, params, accessToken, channelStatisticsSchema);
+  return firstChannel(items, 'YouTube channel not found').statistics?.subscriberCount;
+}
+
+async function fetchUploadsPlaylist(accessToken: string, id: string): Promise<string | undefined> {
+  const params = { part: 'contentDetails', id };
+  const { items } = await apiGet(CHANNELS_URL, params, accessToken, channelUploadsSchema);
+  const channel = firstChannel(items, 'YouTube channel not found');
+  return channel.contentDetails?.relatedPlaylists?.uploads;
+}
+
+/** One page of uploads. A channel that never uploaded has a playlist id that answers 404. */
+async function fetchUploadsPage(accessToken: string, playlistId: string, pageToken?: string) {
+  const params = {
+    part: 'contentDetails',
+    playlistId,
+    maxResults: PAGE_SIZE,
+    ...(pageToken ? { pageToken } : {}),
+  };
+  try {
+    return await apiGet(PLAYLIST_ITEMS_URL, params, accessToken, uploadsPageSchema);
+  } catch (error) {
+    if (error instanceof ProviderError && error.status === 404) {
+      return { items: [], nextPageToken: undefined };
+    }
+    throw error;
+  }
+}
+
+/** Private videos and scheduled premieres are in the uploads list but are not published yet. */
+function isPublished({ snippet, status }: Video): boolean {
+  return status.privacyStatus !== 'private' && snippet.liveBroadcastContent !== 'upcoming';
+}
+
+function toPost({ id, snippet, statistics }: Video): ExternalPostData {
+  return {
+    externalId: id,
+    publishedAt: snippet.publishedAt,
+    caption: snippet.title,
+    permalink: `https://www.youtube.com/watch?v=${id}`,
+    mediaType: 'video',
+    thumbnailUrl: thumbnailUrl(snippet.thumbnails),
+    metrics: {
+      views: statistics.viewCount,
+      likes: statistics.likeCount,
+      comments: statistics.commentCount,
+    },
+  };
+}
+
+export const youtubeProvider: SocialProvider = {
+  platform: 'youtube',
+  // Channel reports have no daily reach or profile visits, and thumbnail impressions exist only in
+  // the asynchronous Reporting API: https://developers.google.com/youtube/analytics/channel_reports
+  capabilities: {
+    metrics: {
+      followers: true,
+      impressions: false,
+      reach: false,
+      engagements: true,
+      profileViews: false,
+    },
+  },
+  isConfigured,
+  getAuthorizationUrl,
+  async exchangeCode(p) {
+    const tokens = await exchangeCodeForTokens(p);
+    return { tokens, profile: await fetchProfile(tokens.accessToken) };
+  },
+  refreshTokens,
+
+  /**
+   * Analytics runs 48 to 72 h late and leaves those days out, so they are not returned either:
+   * https://developers.google.com/youtube/analytics/data_model#data-freshness-and-latency
+   * There is no history of the subscriber total, so the current one goes only on today's row.
+   * Analytics days run in Pacific Time: https://developers.google.com/youtube/analytics/dimensions
+   */
+  async fetchDailyMetrics({ accessToken }, externalId, from, to) {
+    const report = await apiGet(
+      REPORTS_URL,
+      {
+        ids: `channel==${externalId}`,
+        startDate: from,
+        endDate: to,
+        dimensions: 'day',
+        metrics: 'likes,comments,shares',
+      },
+      accessToken,
+      dailyReportSchema,
+    );
+    const rows = new Map<string, DailyAccountMetrics>(
+      report.map(({ day, likes, comments, shares }) => [
+        day,
+        { date: day, engagements: likes + comments + shares },
+      ]),
+    );
+    const followers = await fetchSubscribers(accessToken, externalId);
+    const today = new Date().toISOString().slice(0, 10);
+    if (followers !== undefined && from <= today && today <= to) {
+      rows.set(today, { ...rows.get(today), date: today, followers });
+    }
+    return [...rows.values()];
+  },
+
+  async fetchRecentPosts({ accessToken }, externalId, since) {
+    const posts: ExternalPostData[] = [];
+    const playlistId = await fetchUploadsPlaylist(accessToken, externalId);
+    let pageToken: string | undefined;
+    for (let page = 0; playlistId && page < MAX_PAGES; page += 1) {
+      const uploads = await fetchUploadsPage(accessToken, playlistId, pageToken);
+      const videos = uploads.items.map((item) => item.contentDetails);
+      const recent = videos.filter((v) => v.videoPublishedAt && v.videoPublishedAt >= since);
+      if (recent.length > 0) {
+        const id = recent.map((video) => video.videoId).join(',');
+        const params = { part: 'snippet,status,statistics', id };
+        const { items } = await apiGet(VIDEOS_URL, params, accessToken, videosSchema);
+        posts.push(...items.filter(isPublished).map(toPost));
+      }
+      pageToken = uploads.nextPageToken;
+      // The order is not documented (newest first in practice): stop at a page that is all old.
+      const reachedOlder = recent.length === 0 && videos.some((v) => v.videoPublishedAt);
+      if (!pageToken || reachedOlder) {
+        break;
+      }
+    }
+    return posts;
+  },
+};

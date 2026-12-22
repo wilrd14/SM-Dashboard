@@ -1,0 +1,79 @@
+{
+  "quotaExceeded": {
+    "error": {
+      "code": 403,
+      "message": "The request cannot be completed because you have exceeded your quota.",
+      "errors": [
+        {
+          "message": "The request cannot be completed because you have exceeded your quota.",
+          "domain": "youtube.quota",
+          "reason": "quotaExceeded"
+        }
+      ]
+    }
+  },
+  "rateLimitExceeded": {
+    "error": { "code": 403, "errors": [{ "domain": "usageLimits", "reason": "rateLimitExceeded" }] }
+  },
+  "apiDisabled": {
+    "error": {
+      "code": 403,
+      "message": "YouTube Data API v3 has not been used in project 000 before or it is disabled.",
+      "errors": [{ "domain": "usageLimits", "reason": "accessNotConfigured" }],
+      "status": "PERMISSION_DENIED",
+      "details": [
+        { "@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "SERVICE_DISABLED" }
+      ]
+    }
+  },
+  "missingScope": {
+    "error": {
+      "code": 403,
+      "message": "Request had insufficient authentication scopes.",
+      "errors": [{ "domain": "global", "reason": "insufficientPermissions" }],
+      "status": "PERMISSION_DENIED",
+      "details": [
+        {
+          "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+          "reason": "ACCESS_TOKEN_SCOPE_INSUFFICIENT"
+        }
+      ]
+    }
+  },
+  "forbidden": {
+    "error": { "code": 403, "errors": [{ "domain": "global", "reason": "forbidden" }] }
+  },
+  "channelSuspended": {
+    "error": {
+      "code": 403,
+      "errors": [{ "domain": "youtube.common", "reason": "channelSuspended" }]
+    }
+  },
+  "unknown": {
+    "error": { "code": 403, "errors": [{ "domain": "youtube.common", "reason": "fixture-access" }] }
+  },
+  "noChannel": {
+    "error": {
+      "code": 401,
+      "errors": [{ "domain": "youtube.header", "reason": "youtubeSignupRequired" }]
+    }
+  },
+  "expiredToken": {
+    "error": {
+      "code": 401,
+      "errors": [{ "domain": "global", "reason": "authError" }],
+      "status": "UNAUTHENTICATED"
+    }
+  },
+  "playlistNotFound": {
+    "error": {
+      "code": 404,
+      "errors": [{ "domain": "youtube.playlistItem", "reason": "playlistNotFound" }]
+    }
+  },
+  "invalidGrant": {
+    "error": "invalid_grant",
+    "error_description": "Token has been expired or revoked."
+  },
+  "invalidClient": { "error": "invalid_client", "error_description": "Unauthorized" }
+}

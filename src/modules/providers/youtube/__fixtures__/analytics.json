@@ -1,0 +1,13 @@
+{
+  "kind": "youtubeAnalytics#resultTable",
+  "columnHeaders": [
+    { "name": "day", "columnType": "DIMENSION", "dataType": "STRING" },
+    { "name": "shares", "columnType": "METRIC", "dataType": "INTEGER" },
+    { "name": "likes", "columnType": "METRIC", "dataType": "INTEGER" },
+    { "name": "comments", "columnType": "METRIC", "dataType": "INTEGER" }
+  ],
+  "rows": [
+    ["2026-03-16", 1, 20, 3],
+    ["2026-03-17", 0, 0, 0]
+  ]
+}
