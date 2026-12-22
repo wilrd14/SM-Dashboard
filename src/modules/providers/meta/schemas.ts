@@ -21,7 +21,6 @@ export const accountsSchema = z.object({
         name: z.string().optional(),
         access_token: z.string().min(1).optional(),
         link: z.url().optional(),
-        followers_count: z.number().nonnegative().optional(),
         instagram_business_account: z.object({ id: z.string().min(1) }).optional(),
       }),
     )
@@ -60,7 +59,7 @@ export const instagramMediaSchema = z.object({
   id: z.string().min(1),
   caption: z.string().optional(),
   timestamp: z.coerce.date(),
-  media_type: z.enum(['IMAGE', 'VIDEO', 'CAROUSEL_ALBUM']),
+  media_type: z.string(),
   media_url: z.url().optional(),
   thumbnail_url: z.url().optional(),
   permalink: z.url(),

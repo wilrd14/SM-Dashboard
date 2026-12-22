@@ -5,7 +5,6 @@
       "name": "Page One",
       "link": "https://facebook.com/page-1",
       "access_token": "fixture-page-1",
-      "followers_count": 123,
       "instagram_business_account": { "id": "ig-1" }
     },
     {

@@ -100,3 +100,39 @@ describe.each(NETWORKS)('$platform posts', ({ list, post, insights, views, fetch
     expect(callsTo(list)).toHaveLength(10);
   });
 });
+
+describe('media types', () => {
+  it.each([
+    ['IMAGE', 'image'],
+    ['VIDEO', 'video'],
+    ['CAROUSEL_ALBUM', 'carousel'],
+    ['SOMETHING_NEW', 'image'],
+  ])('reads an Instagram %s as %s, with its insights', async (type, mediaType) => {
+    reply('/media', { body: { data: [{ ...instagramMedia.data[0], media_type: type }] } });
+    const [post] = await instagramProvider.fetchRecentPosts(TOKENS, 'ig-1', SINCE);
+    expect(post).toMatchObject({ mediaType, metrics: { views: 71, reach: 33 } });
+    expect(callsTo('/insights')[0]?.url.searchParams.get('metric')).toBe(
+      'views,reach,saved,shares',
+    );
+  });
+
+  it.each([
+    ['photo', 'image'],
+    ['video', 'video'],
+    ['album', 'carousel'],
+    ['something_new', 'text'],
+  ])('reads a Page post with a %s as %s', async (type, mediaType) => {
+    const attachments = { data: [{ media_type: type }] };
+    reply('/published_posts', { body: { data: [{ ...pagePosts.data[0], attachments }] } });
+    const [post] = await facebookProvider.fetchRecentPosts(TOKENS, 'page-1', SINCE);
+    expect(post?.mediaType).toBe(mediaType);
+  });
+
+  it('reads a Page post without attachments as text', async () => {
+    reply('/published_posts', {
+      body: { data: [{ ...pagePosts.data[0], attachments: undefined }] },
+    });
+    const [post] = await facebookProvider.fetchRecentPosts(TOKENS, 'page-1', SINCE);
+    expect(post?.mediaType).toBe('text');
+  });
+});

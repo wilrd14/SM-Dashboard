@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { facebookProvider, instagramProvider } from '.';
+import pages from './__fixtures__/pages.json';
 import { calls, callsTo, env, failure, reply, setupFakeMeta } from './test-helpers';
 
 vi.mock('@/shared/config/env', async () => {
@@ -104,6 +105,22 @@ describe('Meta provider registration and configuration', () => {
     );
     expect(error.kind).toBe('auth');
     expect(calls).toHaveLength(0);
+  });
+
+  it('leaves out a Page without its token and keeps the others', async () => {
+    const [first, second] = pages.data;
+    reply('me/accounts', { body: { data: [{ ...first, access_token: undefined }, second] } });
+    const result = await exchange(facebookProvider);
+    expect(result.map(({ profile }) => profile.externalId)).toEqual(['page-2']);
+  });
+
+  it.each([
+    ['Page', facebookProvider, ['page-1', 'page-2']],
+    ['Instagram account', instagramProvider, ['ig-1']],
+  ])('returns a repeated %s once', async (_, provider, ids) => {
+    reply('me/accounts', { body: { data: [...pages.data, ...pages.data] } });
+    const result = await exchange(provider);
+    expect(result.map(({ profile }) => profile.externalId)).toEqual(ids);
   });
 
   it('returns empty accounts when the user has no Pages', async () => {
