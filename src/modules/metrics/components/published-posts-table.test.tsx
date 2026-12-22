@@ -90,6 +90,19 @@ describe('PublishedPostsTable', () => {
     expect(html).toContain('href="/posts"');
   });
 
+  it('says that a page past the last one does not exist and links to the last one', () => {
+    const html = renderToStaticMarkup(
+      <PublishedPostsTable data={{ ...data, items: [], page: 9 }} accounts={[]} timeZone="UTC" />,
+    );
+    expect(html).toContain('Esta página no existe.');
+    expect(html).toContain('La lista solo tiene 2 páginas.');
+    expect(html).toContain(
+      'href="/posts?platforms=instagram&amp;sort=date&amp;dir=desc&amp;page=2"',
+    );
+    expect(html).not.toContain('Aún no hay publicaciones sincronizadas');
+    expect(html).not.toContain('Ninguna publicación coincide con estos filtros.');
+  });
+
   it('uses the user timezone for dates and links the excerpt to the original post', () => {
     const html = renderToStaticMarkup(
       <PublishedPostsTable

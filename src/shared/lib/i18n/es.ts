@@ -242,6 +242,10 @@ export const es = {
       filteredEmptyDescription:
         'Prueba con otros filtros o quítalos para ver todas las publicaciones.',
       clearFilters: 'Quitar filtros',
+      pageMissing: 'Esta página no existe.',
+      pageMissingDescription: (total: number) =>
+        total === 1 ? 'La lista solo tiene 1 página.' : `La lista solo tiene ${total} páginas.`,
+      lastPage: 'Ir a la última página',
       filterPlatform: 'Red',
       allPlatforms: 'Todas las redes',
       filterAccount: 'Cuenta',

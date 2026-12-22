@@ -148,12 +148,14 @@ test('the list shows 25 posts per page', async ({ page }) => {
   await expect(postRows(page)).toContainText('Publicación 26.');
 });
 
-// Defect: a page past the last one says that no post has ever been synced.
-test.fail('a page past the last one does not claim that there are no posts', async ({ page }) => {
-  await createPages(1);
-  await page.goto('/posts?page=2');
-  await expect(page.getByRole('button', { name: 'Aplicar filtros' })).toBeVisible();
-  await expect(page.getByText(/^Aún no hay publicaciones sincronizadas\./)).toHaveCount(0, {
-    timeout: 5_000,
-  });
+test('a page past the last one does not claim that there are no posts', async ({ page }) => {
+  await createPages(26);
+  await page.goto('/posts?sort=date&dir=asc&page=3');
+  await expect(page.getByRole('heading', { name: 'Esta página no existe.' })).toBeVisible();
+  await expect(page.getByText(/^Aún no hay publicaciones sincronizadas\./)).toHaveCount(0);
+
+  // The way back keeps the order of the list.
+  await page.getByRole('link', { name: 'Ir a la última página' }).click();
+  await expect(page.getByText('Página 2 de 2')).toBeVisible();
+  await expect(postRows(page)).toContainText('Publicación 1.');
 });

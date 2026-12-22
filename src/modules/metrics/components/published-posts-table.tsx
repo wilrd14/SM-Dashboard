@@ -115,7 +115,21 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
         </button>
       </form>
       {data.items.length === 0 ? (
-        hasActiveFilters ? (
+        data.total > 0 ? (
+          <EmptyState
+            icon={ArrowUpDown}
+            title={post.pageMissing}
+            description={post.pageMissingDescription(data.pageCount)}
+            action={
+              <Link
+                className="rounded-control text-primary underline focus-visible:outline-2 focus-visible:outline-focus"
+                href={postsUrl(data, { page: data.pageCount })}
+              >
+                {post.lastPage}
+              </Link>
+            }
+          />
+        ) : hasActiveFilters ? (
           <EmptyState
             icon={ArrowUpDown}
             title={post.filteredEmpty}
