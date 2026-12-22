@@ -64,6 +64,21 @@ describe('AccountCard', () => {
     expect(html).toContain('MD');
   });
 
+  it('wraps long account names instead of truncating them', () => {
+    const displayName = 'Fundación Internacional de Comunicación y Cultura';
+    const html = renderWithTooltip(
+      <AccountCard
+        account={makeAccount({ displayName })}
+        timeZone="UTC"
+        nowIso={NOW.toISOString()}
+      />,
+    );
+    const link = html.match(/<a [^>]*href="\/accounts\/acc-1"[^>]*>[^<]*<\/a>/)?.[0];
+    expect(link).toContain(displayName);
+    expect(link).toContain('break-words');
+    expect(link).not.toContain('truncate');
+  });
+
   it('shows warning badge and Reconnect link for needs_reauth accounts', () => {
     const html = renderWithTooltip(
       <AccountCard
