@@ -12,6 +12,7 @@ import type {
   DailyPlatformMetrics,
   IsoDate,
   MetricValues,
+  Platform,
 } from '@/modules/metrics/repository';
 import {
   accountIdSchema,
@@ -209,6 +210,30 @@ export async function getAccountDetail(
     series: fillAccountSeries(series, current),
     topPosts,
   });
+}
+
+export type MetricsExportRow = DailyMetrics &
+  Pick<AccountSummaryWithRate, 'platform' | 'displayName' | 'engagementRate'>;
+
+/** CSV export rows (RF-12): one per account and day of the range, days without data included. */
+export async function getMetricsExport(
+  userId: string,
+  range: DateRange,
+  platforms: Platform[],
+): Promise<MetricsExportRow[]> {
+  const accounts = await getAccountsSummary(userId, range.from, range.to, platforms);
+  const rows = await Promise.all(
+    accounts.map(async ({ accountId, platform, displayName }) => {
+      const series = await getAccountSeries(userId, accountId, range.from, range.to);
+      return fillAccountSeries(series, range).map((day) => ({
+        ...day,
+        platform,
+        displayName,
+        engagementRate: engagementRate([day]),
+      }));
+    }),
+  );
+  return rows.flat();
 }
 
 /**
