@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockProvider } from '@/modules/providers/mock';
 import { ProviderError, type SocialProvider } from '@/modules/providers/types';
 
+import type * as DataRepository from './sync-data-repository';
 import type * as WriteRepository from './write-repository';
 
 const repo = vi.hoisted(() => ({
@@ -12,11 +13,11 @@ const repo = vi.hoisted(() => ({
   finishSyncRun: vi.fn<typeof WriteRepository.finishSyncRun>(),
   isRunOpen: vi.fn<typeof WriteRepository.isRunOpen>(),
   listAccountsDueForSync: vi.fn<typeof WriteRepository.listAccountsDueForSync>(),
-  markSynced: vi.fn<typeof WriteRepository.markSynced>(),
+  markSynced: vi.fn<typeof DataRepository.markSynced>(),
   releaseManualSync: vi.fn<typeof WriteRepository.releaseManualSync>(),
   startSyncRun: vi.fn<typeof WriteRepository.startSyncRun>(),
-  upsertDailyMetrics: vi.fn<typeof WriteRepository.upsertDailyMetrics>(),
-  upsertPostsWithSnapshots: vi.fn<typeof WriteRepository.upsertPostsWithSnapshots>(),
+  upsertDailyMetrics: vi.fn<typeof DataRepository.upsertDailyMetrics>(),
+  upsertPostsWithSnapshots: vi.fn<typeof DataRepository.upsertPostsWithSnapshots>(),
 }));
 const accounts = vi.hoisted(() => ({
   getValidTokens: vi.fn(),
@@ -28,6 +29,7 @@ const notifications = vi.hoisted(() => ({ notify: vi.fn() }));
 const registry = vi.hoisted(() => ({ provider: undefined as SocialProvider | undefined }));
 
 vi.mock('./write-repository', () => repo);
+vi.mock('./sync-data-repository', () => repo);
 vi.mock('@/modules/accounts/service', () => accounts);
 vi.mock('@/modules/notifications/service', () => notifications);
 vi.mock('@/modules/providers/registry', () => ({ getProvider: () => registry.provider }));

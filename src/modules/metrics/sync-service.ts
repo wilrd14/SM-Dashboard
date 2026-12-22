@@ -7,6 +7,7 @@ import { es } from '@/shared/lib/i18n/es';
 import { errorReason, logger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
 
+import { markSynced, upsertDailyMetrics, upsertPostsWithSnapshots } from './sync-data-repository';
 import {
   claimManualSync,
   closeStaleSyncRuns,
@@ -14,11 +15,8 @@ import {
   finishSyncRun,
   isRunOpen,
   listAccountsDueForSync,
-  markSynced,
   releaseManualSync,
   startSyncRun,
-  upsertDailyMetrics,
-  upsertPostsWithSnapshots,
   type OpenRun,
   type SyncTarget,
   type SyncTrigger,
