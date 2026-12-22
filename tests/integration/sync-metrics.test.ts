@@ -253,6 +253,7 @@ describe('cron route', () => {
     expect(body).toEqual({
       processed: expect.any(Number),
       succeeded: expect.any(Number),
+      skipped: expect.any(Number),
       failed: expect.any(Number),
     });
     expect(body.processed).toBeGreaterThanOrEqual(1);

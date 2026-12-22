@@ -74,7 +74,7 @@ describe('a network answering 429 during a sync', () => {
 
   it('stops after 3 attempts, records RATE_LIMITED and lets the other account sync', async () => {
     fetchImpl.mockImplementation(async () => limited('2'));
-    expect(await runScheduledSync()).toEqual({ processed: 2, succeeded: 1, failed: 1 });
+    expect(await runScheduledSync()).toEqual({ processed: 2, succeeded: 1, skipped: 0, failed: 1 });
 
     expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect(sleeps).toEqual([2000, 2000]);

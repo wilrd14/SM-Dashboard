@@ -160,10 +160,11 @@ describe('runScheduledSync', () => {
   it('asks for accounts not synced in 6 h, at most 25, and survives a crash', async () => {
     repo.listAccountsDueForSync.mockResolvedValue(['a', 'b', 'c']);
     repo.findSyncTarget.mockRejectedValueOnce(new Error('connection reset'));
+    repo.startSyncRun.mockResolvedValueOnce({ runId: 'other-run', opened: false });
     const summary = await runScheduledSync(NOW);
 
     expect(repo.listAccountsDueForSync).toHaveBeenCalledWith(new Date('2026-12-20T04:00:00Z'), 25);
-    expect(summary).toEqual({ processed: 3, succeeded: 2, failed: 1 });
+    expect(summary).toEqual({ processed: 3, succeeded: 1, skipped: 1, failed: 1 });
   });
 });
 

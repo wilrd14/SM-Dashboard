@@ -128,7 +128,7 @@ describe('a post the database rejects', () => {
   });
 
   it('counts as a failed account and is logged', async () => {
-    expect(summary).toEqual({ processed: 1, succeeded: 0, failed: 1 });
+    expect(summary).toEqual({ processed: 1, succeeded: 0, skipped: 0, failed: 1 });
     expect(logs).toContain('"level":"error"');
     expect(await syncRuns(accountId)).toHaveLength(1);
   });

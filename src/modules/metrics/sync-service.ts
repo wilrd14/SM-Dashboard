@@ -186,12 +186,18 @@ export async function syncAccount(
   }
 }
 
-export type ScheduledSyncSummary = { processed: number; succeeded: number; failed: number };
+export type ScheduledSyncSummary = {
+  processed: number;
+  succeeded: number;
+  /** Accounts covered by another run; they are not failures and notify nobody. */
+  skipped: number;
+  failed: number;
+};
 
 /**
  * Cron entry point: syncs up to 25 active accounts not synced in the last 6 hours. Each
  * account runs on its own, so one failure never stops the others. Also closes the runs that an
- * earlier process left open. An account another run is syncing counts as succeeded.
+ * earlier process left open.
  */
 export async function runScheduledSync(now: Date = new Date()): Promise<ScheduledSyncSummary> {
   const startedAt = Date.now();
@@ -201,12 +207,16 @@ export async function runScheduledSync(now: Date = new Date()): Promise<Schedule
     CRON_BATCH_SIZE,
   );
   logger.info('Scheduled sync started', { accounts: accountIds.length, staleRuns });
-  const summary: ScheduledSyncSummary = { processed: 0, succeeded: 0, failed: 0 };
+  const summary: ScheduledSyncSummary = { processed: 0, succeeded: 0, skipped: 0, failed: 0 };
   for (const accountId of accountIds) {
     summary.processed += 1;
     try {
       const result = await syncAccount(accountId, 'cron', now);
-      summary[result.ok ? 'succeeded' : 'failed'] += 1;
+      if (!result.ok) {
+        summary.failed += 1;
+      } else {
+        summary[result.data.skipped ? 'skipped' : 'succeeded'] += 1;
+      }
     } catch (error) {
       summary.failed += 1;
       logger.error('Scheduled sync of an account crashed', {

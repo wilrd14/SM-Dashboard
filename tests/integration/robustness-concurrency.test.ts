@@ -99,9 +99,16 @@ describe('five concurrent syncs of the same accounts', () => {
   beforeEach(async () => {
     overlapSyncs(RUNS);
     const responses = await five(cron);
+    const total = { processed: 0, succeeded: 0, skipped: 0, failed: 0 };
     for (const response of responses) {
-      expect(await response.json()).toEqual({ processed: 3, succeeded: 3, failed: 0 });
+      const summary = (await response.json()) as typeof total;
+      total.processed += summary.processed;
+      total.succeeded += summary.succeeded;
+      total.skipped += summary.skipped;
+      total.failed += summary.failed;
     }
+    // Each account is synced by one cron and skipped by the other four.
+    expect(total).toEqual({ processed: 15, succeeded: 3, skipped: 12, failed: 0 });
   });
 
   it('store one row per day and per post, and close every run', async () => {
