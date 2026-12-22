@@ -9,6 +9,7 @@ import type { SocialAccountView } from '@/modules/accounts/types';
 import { formatRelativeTime } from '@/shared/lib/dates';
 import { es } from '@/shared/lib/i18n/es';
 import { Button } from '@/shared/ui/button';
+import { cn } from '@/shared/ui/cn';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import {
   DropdownMenu,
@@ -69,6 +70,10 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => new Date(nowIso).getTime());
+
+  const status = mapAccountStatus(account.status, isSyncing);
+  const [shown, setShown] = useState({ status, changed: false });
+  if (shown.status !== status) setShown({ status, changed: true });
 
   const now = new Date(nowMs);
   const cooldownMinutes = manualSyncCooldownMinutes(account.lastManualSyncAt, now);
@@ -187,7 +192,13 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <StatusBadge status={mapAccountStatus(account.status, isSyncing)} />
+        <span
+          key={status}
+          className={cn('inline-flex', shown.changed && 'animate-fade-in')}
+          onAnimationEnd={() => setShown({ status, changed: false })}
+        >
+          <StatusBadge status={status} />
+        </span>
         {absoluteSyncLabel ? (
           <Tooltip>
             <TooltipTrigger asChild>
