@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { logger } from '@/shared/lib/logger';
+
 import { providerFetch } from '../http';
 import { ProviderError, type ProviderErrorKind } from '../types';
 import type { pagingSchema } from './schemas';
@@ -7,7 +9,7 @@ import type { pagingSchema } from './schemas';
 export const GRAPH_VERSION = 'v27.0';
 // The versioned Graph API documents this current path format: https://developers.facebook.com/docs/graph-api/guides/versioning
 const GRAPH_URL = `https://graph.facebook.com/${GRAPH_VERSION}`;
-// Meta cursor paging: https://developers.facebook.com/docs/graph-api/results/
+// Meta paging: https://developers.facebook.com/docs/graph-api/results/
 const MAX_PAGES = 10;
 // Page feed permits at most 100 posts; other cursor edges accept a request limit: https://developers.facebook.com/docs/graph-api/reference/page/published_posts/
 const PAGE_SIZE = '100';
@@ -82,19 +84,18 @@ export async function pagedGet<
   schema: Schema,
 ): Promise<z.output<Schema>[]> {
   const pages: z.output<Schema>[] = [];
-  let after: string | undefined;
+  let query: Record<string, string> = { ...params, limit: PAGE_SIZE };
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const data = await apiGet(
-      path,
-      { ...params, limit: PAGE_SIZE, ...(after ? { after } : {}) },
-      accessToken,
-      schema,
-    );
+    const data = await apiGet(path, query, accessToken, schema);
     pages.push(data);
-    after = data.paging?.cursors?.after;
-    // Only `next` tells whether there are more pages: the last one has a cursor too.
-    if (!data.paging?.next || !after) break;
+    // Only `next` tells whether there are more: time paging has no cursors, and a page can be empty.
+    if (!data.paging?.next) return pages;
+    // Only its parameters are used: its host is not ours to trust, and it can carry the token.
+    const { searchParams } = new URL(data.paging.next);
+    searchParams.delete('access_token');
+    query = Object.fromEntries(searchParams);
   }
+  logger.warn('Meta list cut at the page cap', { path, pages: MAX_PAGES });
   return pages;
 }
 

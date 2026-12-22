@@ -8,8 +8,7 @@ export const tokenSchema = z.object({
 
 // https://developers.facebook.com/docs/graph-api/results/
 export const pagingSchema = z.object({
-  cursors: z.object({ after: z.string().optional() }).optional(),
-  next: z.string().optional(),
+  next: z.url().optional(),
 });
 
 export const accountsSchema = z.object({
