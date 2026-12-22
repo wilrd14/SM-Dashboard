@@ -14,13 +14,21 @@ const IG_INSIGHTS = 'reach';
 
 const DAY_MS = 86_400_000;
 
+function addDays(date: Date, days: number): string {
+  return new Date(date.getTime() + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Meta dates a value at the end of its day, so the value of `to` ends on the day after. */
+function dayRange(from: string, to: string) {
+  return { period: 'day', since: from, until: addDays(new Date(to), 1) };
+}
+
 function metricRows(data: Metrics): Map<string, Record<string, number>> {
   const rows = new Map<string, Record<string, number>>();
   for (const metric of data) {
     for (const point of metric.values) {
       if (!point.end_time || typeof point.value !== 'number') continue;
-      // `end_time` is the end of the measured day, which falls on the next UTC day.
-      const date = new Date(new Date(point.end_time).getTime() - DAY_MS).toISOString().slice(0, 10);
+      const date = addDays(point.end_time, -1);
       rows.set(date, { ...rows.get(date), [metric.name]: point.value });
     }
   }
@@ -35,7 +43,7 @@ export async function fetchInstagramMetrics(
 ): Promise<DailyAccountMetrics[]> {
   const { data } = await apiGet(
     `${id}/insights`,
-    { metric: IG_INSIGHTS, period: 'day', metric_type: 'time_series', since: from, until: to },
+    { ...dayRange(from, to), metric: IG_INSIGHTS, metric_type: 'time_series' },
     accessToken,
     metricsSchema,
   );
@@ -60,7 +68,7 @@ export async function fetchPageMetrics(
 ): Promise<DailyAccountMetrics[]> {
   const { data } = await apiGet(
     `${id}/insights`,
-    { metric: PAGE_INSIGHTS, period: 'day', since: from, until: to },
+    { ...dayRange(from, to), metric: PAGE_INSIGHTS },
     accessToken,
     metricsSchema,
   );

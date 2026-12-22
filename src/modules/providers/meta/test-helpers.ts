@@ -43,10 +43,11 @@ export function setupFakeMeta(): void {
     reply('page-1_post-1/insights', { body: facebookPostInsights });
     vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
       const url = new URL(input);
+      const metric = url.searchParams.get('metric');
       calls.push({ url, init });
       const match = [...replies.keys()]
         .sort((a, b) => b.length - a.length)
-        .find((route) => url.pathname.endsWith(route));
+        .find((route) => url.pathname.endsWith(route) || metric === route);
       const queue = match ? replies.get(match) : undefined;
       const answer = queue && queue.length > 1 ? queue.shift() : queue?.[0];
       const body = typeof answer?.body === 'string' ? answer.body : JSON.stringify(answer?.body);

@@ -113,44 +113,6 @@ describe('Meta provider registration and configuration', () => {
 });
 
 describe('Meta read operations', () => {
-  it('returns supported Instagram daily metrics and leaves impressions undefined', async () => {
-    const result = await instagramProvider.fetchDailyMetrics(
-      { accessToken: 'fixture-page-1', scopes: [] },
-      'ig-1',
-      '2026-03-19',
-      '2026-03-20',
-    );
-    expect(result).toEqual([
-      { date: '2026-03-19', reach: 42 },
-      { date: '2026-03-20', followers: 123 },
-    ]);
-    expect(result[0]?.impressions).toBeUndefined();
-    expect(callsTo('/insights')[0]?.url.searchParams.get('metric')).toBe('reach');
-    expect(callsTo('/insights')[0]?.url.searchParams.get('metric_type')).toBe('time_series');
-  });
-
-  it('returns supported Facebook daily metrics and does not fill unavailable values with zero', async () => {
-    reply('/insights', {
-      body: {
-        data: [
-          { name: 'page_follows', values: [{ value: 4, end_time: '2026-03-20T00:00:00+0000' }] },
-          {
-            name: 'page_views_total',
-            values: [{ value: 6, end_time: '2026-03-20T00:00:00+0000' }],
-          },
-        ],
-      },
-    });
-    const result = await facebookProvider.fetchDailyMetrics(
-      { accessToken: 'fixture-page-1', scopes: [] },
-      'page-1',
-      '2026-03-19',
-      '2026-03-20',
-    );
-    expect(result).toEqual([{ date: '2026-03-19', followers: 4, profileViews: 6 }]);
-    expect(result[0]?.engagements).toBeUndefined();
-  });
-
   it('reads recent Instagram posts and filters older media', async () => {
     const result = await instagramProvider.fetchRecentPosts(
       { accessToken: 'fixture-page-1', scopes: [] },

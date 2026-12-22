@@ -41,7 +41,7 @@ export const metricsSchema = z.object({
           .array(
             z.object({
               value: z.union([z.number(), z.record(z.string(), z.number())]),
-              end_time: z.string().optional(),
+              end_time: z.coerce.date().optional(),
             }),
           )
           .default([]),
