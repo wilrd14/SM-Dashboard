@@ -37,10 +37,8 @@ describe('fetchDailyMetrics', () => {
     expect(call?.init.method).toBe('GET');
   });
 
-  it('returns an empty list when follower_count is absent', async () => {
-    reply('user/info', {
-      body: { data: { user: {} }, error: { code: 'ok', message: '' } },
-    });
+  it.each([{}, { follower_count: null }])('returns an empty list for %j', async (user) => {
+    reply('user/info', { body: { data: { user }, error: { code: 'ok', message: '' } } });
     expect(await dailyMetrics()).toEqual([]);
   });
 });
@@ -85,6 +83,47 @@ describe('fetchRecentPosts', () => {
       body: { data: { has_more: false }, error: { code: 'ok', message: '' } },
     });
     expect(await recentPosts()).toEqual([]);
+  });
+
+  it('reads null texts and counts as absent, never as 0', async () => {
+    const video = {
+      id: '7000000000000000004',
+      create_time: 1773993600,
+      cover_image_url: null,
+      share_url: null,
+      video_description: null,
+      title: null,
+      like_count: null,
+      comment_count: null,
+      share_count: null,
+      view_count: null,
+    };
+    reply('video/list', { body: { data: { videos: [video], cursor: null, has_more: null } } });
+    expect(await recentPosts()).toEqual([
+      {
+        externalId: '7000000000000000004',
+        publishedAt: new Date('2026-03-20T08:00:00.000Z'),
+        caption: undefined,
+        permalink: 'https://www.tiktok.com/video/7000000000000000004',
+        mediaType: 'video',
+        thumbnailUrl: undefined,
+        metrics: { views: undefined, likes: undefined, comments: undefined, shares: undefined },
+      },
+    ]);
+  });
+
+  it('omits videos without id or date and keeps the others', async () => {
+    const [video] = videos1.data.videos;
+    const videos = [
+      { create_time: 1773993600 },
+      { id: '', create_time: 1773993600 },
+      { id: null, create_time: 1773993600 },
+      { id: '7000000000000000005' },
+      { id: '7000000000000000006', create_time: null },
+      video,
+    ];
+    reply('video/list', { body: { data: { videos, has_more: false } } });
+    expect((await recentPosts()).map((post) => post.externalId)).toEqual(['7000000000000000001']);
   });
 
   it('stops at 25 pages when cursor keeps advancing', async () => {
