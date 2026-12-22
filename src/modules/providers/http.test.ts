@@ -104,10 +104,12 @@ describe('providerFetch', () => {
   });
 
   it('keeps the known codes of each network', async () => {
-    const body = '{"error": "invalid_grant", "status": "PERMISSION_DENIED", "code": 65600}';
+    const body =
+      '{"error": "invalid_grant", "status": "PERMISSION_DENIED", "code": 65600, "serviceErrorCode": 80002}';
     const fetchImpl = vi.fn(async () => jsonResponse(400, body));
     await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
-      message: 'HTTP 400 error:invalid_grant status:PERMISSION_DENIED code:65600',
+      message:
+        'HTTP 400 error:invalid_grant status:PERMISSION_DENIED code:65600 serviceErrorCode:80002',
     });
   });
 

@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "id": "page-1",
+      "name": "Page One",
+      "link": "https://facebook.com/page-1",
+      "access_token": "fixture-page-1",
+      "instagram_business_account": { "id": "ig-1" }
+    },
+    {
+      "id": "page-2",
+      "name": "Page Two",
+      "link": "https://facebook.com/page-2",
+      "access_token": "fixture-page-2"
+    }
+  ]
+}
