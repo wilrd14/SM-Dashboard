@@ -2,6 +2,8 @@ import { ProviderError } from './types';
 
 const TIMEOUT_MS = 15_000;
 const MAX_ATTEMPTS = 3;
+/** Longest Retry-After waited in place: accounts sync one by one, so a wait delays all the rest. */
+const MAX_RETRY_AFTER_SECONDS = 10;
 
 export type HttpOptions = {
   fetchImpl?: typeof fetch;
@@ -75,7 +77,8 @@ function isAbort(error: unknown): boolean {
 
 /**
  * fetch wrapper: 15 s timeout, up to 3 attempts on 429/5xx and network failures,
- * respects Retry-After, and converts failures into ProviderError.
+ * respects Retry-After, and converts failures into ProviderError. A Retry-After over 10 s is
+ * not waited: it fails at once with `retryAfterSeconds`.
  */
 export async function providerFetch(
   input: string | URL,
@@ -121,7 +124,8 @@ export async function providerFetch(
       retryAfterSeconds: retryAfter,
     });
 
-    if (!retryable || attempt === MAX_ATTEMPTS) {
+    const waitTooLong = retryAfter !== undefined && retryAfter > MAX_RETRY_AFTER_SECONDS;
+    if (!retryable || waitTooLong || attempt === MAX_ATTEMPTS) {
       throw lastError;
     }
     await sleep(backoffMs(attempt, retryAfter));

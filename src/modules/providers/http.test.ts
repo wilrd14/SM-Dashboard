@@ -38,6 +38,24 @@ describe('providerFetch', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it('waits a Retry-After of 10 s but fails at once on a longer one', async () => {
+    const sleep = vi.fn(async () => undefined);
+    const short = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(429, 'slow', { 'retry-after': '10' }))
+      .mockResolvedValueOnce(jsonResponse(200, 'ok'));
+    await providerFetch('https://example.com', {}, { fetchImpl: short, sleep });
+    expect(sleep).toHaveBeenCalledWith(10_000);
+
+    sleep.mockClear();
+    const long = vi.fn(async () => jsonResponse(429, 'slow', { 'retry-after': '11' }));
+    await expect(
+      providerFetch('https://example.com', {}, { fetchImpl: long, sleep }),
+    ).rejects.toMatchObject({ kind: 'rate_limited', retryAfterSeconds: 11 });
+    expect(long).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
   it('retries 503 up to 3 attempts and then throws temporary', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(503, 'unavailable'));
     const sleep = vi.fn(async () => undefined);

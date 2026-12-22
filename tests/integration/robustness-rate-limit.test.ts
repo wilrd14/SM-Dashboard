@@ -112,9 +112,7 @@ describe('a 429 asking to wait one hour', () => {
     expect(sleeps.every((ms) => ms >= HOUR)).toBe(true);
   });
 
-  // DEFECT (high once a real network adapter exists, RF-04 and RNF-07): providerFetch sleeps the
-  // whole Retry-After inside the run, with no cap, so the accounts behind it are not synced.
-  it.fails('does not hold back the other accounts', async () => {
+  it('does not hold back the other accounts', async () => {
     await vi.waitFor(
       async () => expect(await syncRuns(healthyId)).toMatchObject([{ status: 'success' }]),
       { timeout: 2000 },
