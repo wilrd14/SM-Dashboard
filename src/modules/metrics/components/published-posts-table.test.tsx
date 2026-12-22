@@ -45,6 +45,7 @@ describe('PublishedPostsTable', () => {
     expect(html).toContain('name="platforms"');
     expect(html).toContain('name="accountId"');
     expect(html).toContain('Página 2 de 2');
+    expect(html).toContain('role="group" aria-label="Publicaciones" tabindex="0"');
   });
 
   it('renders an empty state without a table', () => {

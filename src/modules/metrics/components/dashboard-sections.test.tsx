@@ -28,6 +28,7 @@ describe('AccountsTable', () => {
     expect(html).toContain(`href="/accounts/${account.accountId}"`);
     expect(html).toContain('1.234');
     expect(html.match(/No disponible/g)).toHaveLength(2);
+    expect(html).toContain('role="group" aria-label="Por cuenta" tabindex="0"');
   });
 });
 

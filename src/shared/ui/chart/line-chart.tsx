@@ -15,6 +15,7 @@ import {
 import { es } from '@/shared/lib/i18n/es';
 import { Button } from '@/shared/ui/button';
 import { cn } from '@/shared/ui/cn';
+import { TableScroll } from '@/shared/ui/table-scroll';
 
 export type ChartSeries = {
   key: string;
@@ -105,9 +106,9 @@ export function LineChart(props: LineChartProps) {
           {showTable ? es.chart.hideTable : es.chart.showTable}
         </Button>
       </div>
-      <div id={tableId} hidden={!showTable} className="overflow-x-auto">
+      <TableScroll id={tableId} hidden={!showTable} label={props.title}>
         {showTable ? <ChartTable {...props} /> : null}
-      </div>
+      </TableScroll>
     </div>
   );
 }

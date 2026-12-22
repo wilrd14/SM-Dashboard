@@ -5,6 +5,7 @@ import type { AccountSummaryWithRate, PublishedPostsData } from '@/modules/metri
 import { es } from '@/shared/lib/i18n/es';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PlatformIcon } from '@/shared/ui/platform-icon';
+import { TableScroll } from '@/shared/ui/table-scroll';
 
 type Props = { data: PublishedPostsData; accounts: AccountSummaryWithRate[]; timeZone: string };
 
@@ -133,7 +134,7 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
         )
       ) : (
         <>
-          <div className="overflow-x-auto rounded-card border border-border bg-surface">
+          <TableScroll label={post.title} className="rounded-card border border-border bg-surface">
             <table className="w-full min-w-[820px] border-collapse text-sm text-text">
               <thead className="border-b border-border bg-surface-2">
                 <tr>
@@ -205,7 +206,7 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
           <nav aria-label={post.title} className="flex items-center justify-between gap-3">
             <span className="text-sm text-text-muted">{post.page(data.page, data.pageCount)}</span>
             <div className="flex gap-2">

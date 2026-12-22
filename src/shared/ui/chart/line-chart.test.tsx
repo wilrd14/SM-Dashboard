@@ -37,6 +37,7 @@ describe('LineChart', () => {
     expect(html).toContain('aria-label="Impresiones por día. Tendencia: sube."');
     expect(html).toContain('Ver como tabla');
     expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('role="group" aria-label="Impresiones por día" tabindex="0"');
   });
 
   it('renders the legend as buttons with the highlighted network pressed', () => {

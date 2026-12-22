@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { formatExact, formatPercent } from '@/modules/metrics/components/format';
 import type { AccountSummaryWithRate } from '@/modules/metrics/types';
 import { es } from '@/shared/lib/i18n/es';
+import { TableScroll } from '@/shared/ui/table-scroll';
 
 const PLATFORM_SWATCH = {
   instagram: 'bg-platform-instagram',
@@ -37,7 +38,7 @@ export function AccountsTable({ accounts }: { accounts: AccountSummaryWithRate[]
       <h2 id="dashboard-accounts-title" className="px-4 text-lg leading-7 font-medium text-text">
         {es.pages.dashboard.byAccount}
       </h2>
-      <div className="overflow-x-auto">
+      <TableScroll label={es.pages.dashboard.byAccount}>
         <table className="w-full min-w-xl text-left text-sm leading-5">
           <thead>
             <tr className="border-b border-border">
@@ -103,7 +104,7 @@ export function AccountsTable({ accounts }: { accounts: AccountSummaryWithRate[]
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </section>
   );
 }
