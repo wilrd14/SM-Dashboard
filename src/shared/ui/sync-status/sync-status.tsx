@@ -1,5 +1,6 @@
 'use client';
 
+import { formatRelativeTime } from '@/shared/lib/dates';
 import { es } from '@/shared/lib/i18n/es';
 import { cn } from '@/shared/ui/cn';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
@@ -18,18 +19,6 @@ export type SyncSummary = {
   lastSyncedAt: Date | null;
   affected: string[];
 };
-
-const relative = new Intl.RelativeTimeFormat('es-ES', { numeric: 'always', style: 'short' });
-
-/** "hace 12 min", "hace 2 h", "hace 3 días". */
-export function formatRelative(date: Date, now: Date): string {
-  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
-  if (minutes < 1) return es.syncStatus.justNow;
-  if (minutes < 60) return relative.format(-minutes, 'minute');
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return relative.format(-hours, 'hour');
-  return relative.format(-Math.floor(hours / 24), 'day');
-}
 
 /** An account is "up to date" while it is active; reconnect or error puts the status on warning. */
 export function summarizeSync(accounts: SyncAccount[]): SyncSummary {
@@ -50,7 +39,7 @@ type SyncStatusProps = { accounts: SyncAccount[]; now: Date };
 export function SyncStatus({ accounts, now }: SyncStatusProps) {
   if (accounts.length === 0) return null;
   const summary = summarizeSync(accounts);
-  const when = summary.lastSyncedAt ? formatRelative(summary.lastSyncedAt, now) : null;
+  const when = summary.lastSyncedAt ? formatRelativeTime(summary.lastSyncedAt, now) : null;
 
   return (
     <Tooltip>

@@ -1,5 +1,4 @@
 import type { RangeDays } from '@/modules/metrics/types';
-import { es } from '@/shared/lib/i18n/es';
 
 /** `/accounts/{id}?range=30`: the range lives in the URL, as on the dashboard. */
 export function accountDetailHref(accountId: string, range: RangeDays): string {
@@ -61,18 +60,6 @@ export function formatPostDateTime(date: Date, timeZone: string): string {
       timeZoneName: 'short',
     }).format(date),
   );
-}
-
-const relative = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always', style: 'short' });
-
-/** "hace 12 min", "hace 2 h", "hace 3 días"; same wording as SyncStatus in the topbar. */
-export function formatRelativeTime(date: Date, now: Date): string {
-  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
-  if (minutes < 1) return es.syncStatus.justNow;
-  if (minutes < 60) return relative.format(-minutes, 'minute');
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return relative.format(-hours, 'hour');
-  return relative.format(-Math.floor(hours / 24), 'day');
 }
 
 export function sumNullable(values: (number | null)[]): number | null {

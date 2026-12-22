@@ -7,11 +7,11 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import { markAllReadAction } from '@/modules/notifications/actions';
+import { formatRelativeTime } from '@/shared/lib/dates';
 import { es } from '@/shared/lib/i18n/es';
 import { Button } from '@/shared/ui/button';
 import { cn } from '@/shared/ui/cn';
 import { DialogOverlay } from '@/shared/ui/dialog';
-import { formatRelative } from '@/shared/ui/sync-status/sync-status';
 import { toast } from '@/shared/ui/toast';
 
 export type NotificationView = {
@@ -61,7 +61,7 @@ export function NotificationList({ notifications, now, onNavigate }: ListProps) 
                 <span className="font-medium text-text">{es.notifications.types[item.type]}</span>
                 {item.read ? null : <span>{es.notifications.unread}</span>}
                 <time dateTime={item.createdAt.toISOString()}>
-                  {formatRelative(item.createdAt, now)}
+                  {formatRelativeTime(item.createdAt, now)}
                 </time>
               </span>
               <span className="text-sm leading-5 text-text">{item.message}</span>

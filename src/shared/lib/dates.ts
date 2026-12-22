@@ -1,3 +1,5 @@
+import { es } from '@/shared/lib/i18n/es';
+
 /** Returns true when `timeZone` is a valid IANA time zone. */
 export function isValidTimeZone(timeZone: string): boolean {
   try {
@@ -66,4 +68,16 @@ export function localDateTimeToUtc(localDateTime: string, timeZone: string): Dat
   const first = utcGuess - offsetMs(new Date(utcGuess), timeZone);
   const adjusted = utcGuess - offsetMs(new Date(first), timeZone);
   return new Date(adjusted);
+}
+
+const relative = new Intl.RelativeTimeFormat('es-ES', { numeric: 'always', style: 'short' });
+
+/** Short relative Spanish text for a past date: "hace 12 min", "hace 2 h", "hace 3 d". */
+export function formatRelativeTime(date: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return es.syncStatus.justNow;
+  if (minutes < 60) return relative.format(-minutes, 'minute');
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return relative.format(-hours, 'hour');
+  return relative.format(-Math.floor(hours / 24), 'day');
 }

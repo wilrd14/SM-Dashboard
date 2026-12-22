@@ -3,11 +3,11 @@ import Link from 'next/link';
 
 import {
   cssImageUrl,
-  formatRelativeTime,
   initialsOf,
   safeExternalUrl,
 } from '@/modules/metrics/components/account-detail-data';
 import type { AccountSummaryWithRate } from '@/modules/metrics/types';
+import { formatRelativeTime } from '@/shared/lib/dates';
 import { es } from '@/shared/lib/i18n/es';
 import { PlatformIcon } from '@/shared/ui/platform-icon';
 import { StatusBadge, type AccountStatus } from '@/shared/ui/status-badge';

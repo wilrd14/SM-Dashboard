@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import type { SocialAccountView } from '@/modules/accounts/types';
+import { formatRelativeTime } from '@/shared/lib/dates';
 import { es } from '@/shared/lib/i18n/es';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
@@ -23,7 +24,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { handleDisconnectAccount, handleSyncAccount } from './account-handlers';
 import {
   formatAbsoluteDate,
-  formatRelativeTime,
   getAccountInitials,
   manualSyncCooldownMinutes,
   mapAccountStatus,

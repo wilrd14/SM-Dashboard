@@ -164,9 +164,6 @@ export const es = {
         not_found: 'No encontramos la cuenta que querías reconectar.',
       },
     },
-    relativeTime: {
-      justNow: 'hace un momento',
-    },
   },
   pages: {
     dashboard: {
