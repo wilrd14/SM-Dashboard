@@ -72,7 +72,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       },
     });
   } catch (cause) {
-    logger.error('Metrics export failed', { reason: (cause as Error).message });
+    // The message of a failed query includes its parameters (RNF-08).
+    logger.error('Metrics export failed', { reason: (cause as Error).name });
     return errorResponse(appError('INTERNAL', 'Metrics export failed'));
   }
 }
