@@ -1,19 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
-
 import { es } from '@/shared/lib/i18n/es';
 
 export default function PostsError({
-  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    console.error(error);
-  }, [error]);
   return (
     <section
       role="alert"
