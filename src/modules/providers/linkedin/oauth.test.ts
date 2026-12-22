@@ -63,7 +63,7 @@ describe('configuration', () => {
 });
 
 describe('OAuth', () => {
-  it('asks only for read-only scopes', () => {
+  it('asks for the organization admin and organization read scopes', () => {
     const url = new URL(
       linkedinProvider.getAuthorizationUrl({
         state: 'fixture-state',
