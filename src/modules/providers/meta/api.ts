@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { providerFetch } from '../http';
 import { ProviderError } from '../types';
+import type { pagingSchema } from './schemas';
 
 export const GRAPH_VERSION = 'v27.0';
 // The versioned Graph API documents this current path format: https://developers.facebook.com/docs/graph-api/guides/versioning
@@ -63,7 +64,9 @@ export async function apiGet<Schema extends z.ZodType>(
   return parseJson(response, schema);
 }
 
-export async function pagedGet<Schema extends z.ZodType>(
+export async function pagedGet<
+  Schema extends z.ZodType<{ paging?: z.output<typeof pagingSchema> }>,
+>(
   path: string,
   params: Record<string, string>,
   accessToken: string,
@@ -79,9 +82,9 @@ export async function pagedGet<Schema extends z.ZodType>(
       schema,
     );
     pages.push(data);
-    const paging = data as { paging?: { cursors?: { after?: string } } };
-    after = paging.paging?.cursors?.after;
-    if (!after) break;
+    after = data.paging?.cursors?.after;
+    // Only `next` tells whether there are more pages: the last one has a cursor too.
+    if (!data.paging?.next || !after) break;
   }
   return pages;
 }

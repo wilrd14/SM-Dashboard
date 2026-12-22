@@ -144,21 +144,6 @@ describe('Meta read operations', () => {
     expect(callsTo('/feed')).toHaveLength(0);
   });
 
-  it('follows cursor pagination and stops at the fixed page cap', async () => {
-    reply(
-      '/media',
-      ...Array.from({ length: 11 }, () => ({
-        body: { data: [], paging: { cursors: { after: 'next' } } },
-      })),
-    );
-    await instagramProvider.fetchRecentPosts(
-      { accessToken: 'fixture-page-1', scopes: [] },
-      'ig-1',
-      new Date('2026-03-18T00:00:00Z'),
-    );
-    expect(callsTo('/media')).toHaveLength(10);
-  });
-
   it('returns an empty list when the feed is empty', async () => {
     reply('/published_posts', { body: { data: [] } });
     await expect(

@@ -7,6 +7,12 @@ export const tokenSchema = z.object({
   scope: z.string().optional(),
 });
 
+// https://developers.facebook.com/docs/graph-api/results/
+export const pagingSchema = z.object({
+  cursors: z.object({ after: z.string().optional() }).optional(),
+  next: z.string().optional(),
+});
+
 export const accountsSchema = z.object({
   data: z
     .array(
@@ -20,7 +26,7 @@ export const accountsSchema = z.object({
       }),
     )
     .default([]),
-  paging: z.object({ cursors: z.object({ after: z.string().optional() }).optional() }).optional(),
+  paging: pagingSchema.optional(),
 });
 
 export const instagramProfileSchema = z.object({
@@ -48,7 +54,6 @@ export const metricsSchema = z.object({
       }),
     )
     .default([]),
-  paging: z.object({ cursors: z.object({ after: z.string().optional() }).optional() }).optional(),
 });
 
 export const instagramMediaSchema = z.object({
@@ -65,7 +70,7 @@ export const instagramMediaSchema = z.object({
 
 export const instagramMediaListSchema = z.object({
   data: z.array(instagramMediaSchema).default([]),
-  paging: z.object({ cursors: z.object({ after: z.string().optional() }).optional() }).optional(),
+  paging: pagingSchema.optional(),
 });
 
 export const pagePostSchema = z.object({
@@ -84,5 +89,5 @@ export const pagePostSchema = z.object({
 
 export const pagePostsSchema = z.object({
   data: z.array(pagePostSchema).default([]),
-  paging: z.object({ cursors: z.object({ after: z.string().optional() }).optional() }).optional(),
+  paging: pagingSchema.optional(),
 });
