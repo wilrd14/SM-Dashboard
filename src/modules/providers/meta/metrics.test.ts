@@ -31,26 +31,26 @@ function insightsParams(call = 0) {
 setupFakeMeta();
 
 describe('Instagram daily metrics', () => {
-  it('dates each value on the day that ended, from the first to the last day asked for', async () => {
+  it('dates each value on its end_time, from the first to the last day asked for', async () => {
     expect(await instagramMetrics()).toEqual([
-      { date: '2026-03-18', reach: 41 },
-      { date: '2026-03-19', reach: 42 },
-      { date: '2026-03-20', reach: 43, followers: 123 },
+      { date: '2026-03-18', reach: 40 },
+      { date: '2026-03-19', reach: 41 },
+      { date: '2026-03-20', reach: 42, followers: 123 },
     ]);
   });
 
   it('drops only the days without a number', async () => {
-    const [, , ...rest] = insights.data[0]?.values ?? [];
+    const [first, , ...rest] = insights.data[0]?.values ?? [];
     const end_time = '2026-03-19T07:00:00+0000';
-    const values = [{ value: null, end_time }, { end_time }, null, ...rest];
+    const values = [first, { value: null, end_time }, { end_time }, null, ...rest];
     reply('/insights', { body: { data: [{ name: 'reach', values }] } });
     expect(await instagramMetrics()).toEqual([
-      { date: '2026-03-19', reach: 42 },
-      { date: '2026-03-20', reach: 43, followers: 123 },
+      { date: '2026-03-18', reach: 40 },
+      { date: '2026-03-20', reach: 42, followers: 123 },
     ]);
   });
 
-  it('asks up to the day after the last one, when its value ends', async () => {
+  it('asks up to the day after the last one, to include its value', async () => {
     await instagramMetrics('2026-02-22', '2026-02-28');
     expect(insightsParams()).toEqual({
       metric: 'reach',

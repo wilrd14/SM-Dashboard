@@ -26,7 +26,7 @@ async function fetchDailyValues(
   from: string,
   to: string,
 ): Promise<Metrics> {
-  // Meta dates a value at the end of its day, so the value of `to` ends on the day after.
+  // The `end_time` of the value of `to` is during `to` in Instagram and on the day after in Pages.
   const end = Date.parse(to) + DAY_MS;
   const requests = [];
   for (let start = Date.parse(from); start < end; start += MAX_RANGE_MS) {
@@ -41,13 +41,13 @@ async function fetchDailyValues(
   return (await Promise.all(requests)).flatMap(({ data }) => data);
 }
 
-/** Values by day. A value that two ranges share is kept once. */
-function metricRows(data: Metrics): Map<string, Record<string, number>> {
+/** Values by day, `offsetMs` before their `end_time`. A value that two ranges share is kept once. */
+function metricRows(data: Metrics, offsetMs: number): Map<string, Record<string, number>> {
   const rows = new Map<string, Record<string, number>>();
   for (const metric of data) {
     for (const point of metric.values) {
       if (!point?.end_time) continue;
-      const date = new Date(point.end_time.getTime() - DAY_MS).toISOString().slice(0, 10);
+      const date = new Date(point.end_time.getTime() - offsetMs).toISOString().slice(0, 10);
       rows.set(date, { ...rows.get(date), [metric.name]: point.value });
     }
   }
@@ -61,7 +61,8 @@ export async function fetchInstagramMetrics(
   to: string,
 ): Promise<DailyAccountMetrics[]> {
   const reach = { metric: IG_INSIGHTS, metric_type: 'time_series' };
-  const rows = metricRows(await fetchDailyValues(accessToken, id, reach, from, to));
+  // Not documented, checked with a real account: unlike in Pages, `end_time` is on the day it counts.
+  const rows = metricRows(await fetchDailyValues(accessToken, id, reach, from, to), 0);
   // There is no history of the follower total, so the current one goes on the day of the sync:
   // https://developers.facebook.com/docs/instagram-api/reference/ig-user
   const params = { fields: 'id,followers_count' };
@@ -89,7 +90,7 @@ export async function fetchPageMetrics(
   const refusals = answers.filter((answer) => answer instanceof ProviderError);
   if (refusals.length === PAGE_INSIGHTS.length) throw refusals[0];
   const data = answers.flatMap((answer) => (answer instanceof ProviderError ? [] : answer));
-  return [...metricRows(data)]
+  return [...metricRows(data, DAY_MS)]
     .filter(([date]) => date >= from && date <= to)
     .map(([date, row]) => ({
       date,
