@@ -22,9 +22,14 @@ export const channelSnippetsSchema = z.object({
     .default([]),
 });
 
-export const channelStatisticsSchema = z.object({
+export const channelStatusSchema = z.object({
   items: z
-    .array(z.object({ statistics: z.object({ subscriberCount: countSchema }).optional() }))
+    .array(
+      z.object({
+        snippet: z.object({ publishedAt: z.coerce.date().optional() }).optional(),
+        statistics: z.object({ subscriberCount: countSchema }).optional(),
+      }),
+    )
     .default([]),
 });
 

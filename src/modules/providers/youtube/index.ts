@@ -9,7 +9,7 @@ import { apiGet, NO_CHANNEL } from './api';
 import { exchangeCodeForTokens, getAuthorizationUrl, isConfigured, refreshTokens } from './oauth';
 import {
   channelSnippetsSchema,
-  channelStatisticsSchema,
+  channelStatusSchema,
   channelUploadsSchema,
   dailyReportSchema,
   uploadsPageSchema,
@@ -67,11 +67,52 @@ async function fetchProfile(accessToken: string): Promise<ExternalProfile> {
   };
 }
 
-/** Current subscribers, rounded by YouTube to three significant figures. */
-async function fetchSubscribers(accessToken: string, id: string): Promise<number | undefined> {
-  const params = { part: 'statistics', id };
-  const { items } = await apiGet(CHANNELS_URL, params, accessToken, channelStatisticsSchema);
-  return firstChannel(items, 'YouTube channel not found').statistics?.subscriberCount;
+/** Creation date and current subscribers, rounded by YouTube to three significant figures. */
+async function fetchChannelStatus(accessToken: string, id: string) {
+  const params = { part: 'snippet,statistics', id };
+  const { items } = await apiGet(CHANNELS_URL, params, accessToken, channelStatusSchema);
+  const { snippet, statistics } = firstChannel(items, 'YouTube channel not found');
+  return { createdAt: snippet?.publishedAt, followers: statistics?.subscriberCount };
+}
+
+// `en-CA` writes dates as YYYY-MM-DD.
+const pacificDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function nextDay(date: string): string {
+  return new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Adds as 0 the days without a row, from the later of `from` and the channel creation up to the
+ * last reported day. The docs only say that the report ends on the last day with every metric
+ * processed; that an earlier day without a row had no activity is our deduction, not documented:
+ * https://developers.google.com/youtube/analytics/reference/reports/query
+ */
+function fillInactiveDays(
+  reported: DailyAccountMetrics[],
+  from: string,
+  createdAt: Date | undefined,
+): DailyAccountMetrics[] {
+  const rows = new Map(reported.map((row) => [row.date, row]));
+  const days = [...rows.keys()].sort();
+  const first = days[0];
+  const last = days.at(-1);
+  if (!first || !last) {
+    return [];
+  }
+  const created = createdAt && pacificDay.format(createdAt);
+  const start = created ? (created > from ? created : from) : first;
+  for (let date = start; date < last; date = nextDay(date)) {
+    if (!rows.has(date)) {
+      rows.set(date, { date, impressions: 0, engagements: 0 });
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 async function fetchUploadsPlaylist(accessToken: string, id: string): Promise<string | undefined> {
@@ -144,7 +185,8 @@ export const youtubeProvider: SocialProvider = {
   refreshTokens,
 
   /**
-   * Analytics runs 48 to 72 h late and leaves those days out, so they are not returned either:
+   * Analytics runs 48 to 72 h late and leaves those days out, so they are not returned either
+   * (earlier days without a row are, as 0: see `fillInactiveDays`):
    * https://developers.google.com/youtube/analytics/data_model#data-freshness-and-latency
    * There is no history of the subscriber total, so the current one goes only on the day of the sync.
    * Analytics days run in Pacific Time: https://developers.google.com/youtube/analytics/dimensions
@@ -162,13 +204,15 @@ export const youtubeProvider: SocialProvider = {
       accessToken,
       dailyReportSchema,
     );
+    const { createdAt, followers } = await fetchChannelStatus(accessToken, externalId);
+    const reported = report.map(({ day, views, likes, comments, shares }) => ({
+      date: day,
+      impressions: views,
+      engagements: likes + comments + shares,
+    }));
     const rows = new Map<string, DailyAccountMetrics>(
-      report.map(({ day, views, likes, comments, shares }) => [
-        day,
-        { date: day, impressions: views, engagements: likes + comments + shares },
-      ]),
+      fillInactiveDays(reported, from, createdAt).map((row) => [row.date, row]),
     );
-    const followers = await fetchSubscribers(accessToken, externalId);
     if (followers !== undefined) {
       rows.set(to, { ...rows.get(to), date: to, followers });
     }

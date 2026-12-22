@@ -28,22 +28,87 @@ function recentPosts(since = '2026-03-01T00:00:00Z') {
   return youtubeProvider.fetchRecentPosts(TOKENS, CHANNEL_ID, new Date(since));
 }
 
+function reportDays(...days: string[]) {
+  reply('reports', { body: { ...analytics, rows: days.map((day) => [day, 1, 300, 20, 3]) } });
+}
+
+function createdAt(publishedAt: string | undefined) {
+  const items = channel.items.map((item) => ({
+    ...item,
+    snippet: { ...item.snippet, publishedAt },
+  }));
+  reply('channels', { body: { items } });
+}
+
+const reported = (date: string) => ({ date, impressions: 300, engagements: 24 });
+const empty = (date: string) => ({ date, impressions: 0, engagements: 0 });
+
 setupFakeGoogle();
 
 describe('fetchDailyMetrics', () => {
   it('returns the reported days and puts the subscriber count only on the last one', async () => {
-    expect(await dailyMetrics()).toEqual([
+    expect(await dailyMetrics('2026-03-16')).toEqual([
       { date: '2026-03-16', impressions: 300, engagements: 24 },
       { date: '2026-03-17', impressions: 0, engagements: 0 },
       { date: '2026-03-20', followers: 12300 },
     ]);
     expect(Object.fromEntries(callsTo('reports')[0]?.url.searchParams ?? [])).toEqual({
       ids: `channel==${CHANNEL_ID}`,
-      startDate: '2026-03-14',
+      startDate: '2026-03-16',
       endDate: '2026-03-20',
       dimensions: 'day',
       metrics: 'views,likes,comments,shares',
     });
+    expect(callsTo('channels').map((call) => call.url.searchParams.get('part'))).toEqual([
+      'snippet,statistics',
+    ]);
+  });
+
+  it('stores as 0 the days without a row between two reported ones, in any row order', async () => {
+    reportDays('2026-03-18', '2026-03-14', '2026-03-16');
+    expect(await dailyMetrics()).toEqual([
+      reported('2026-03-14'),
+      empty('2026-03-15'),
+      reported('2026-03-16'),
+      empty('2026-03-17'),
+      reported('2026-03-18'),
+      { date: '2026-03-20', followers: 12300 },
+    ]);
+  });
+
+  it('stores as 0 the days without a row at the start of the range', async () => {
+    reportDays('2026-03-16');
+    expect((await dailyMetrics()).slice(0, -1)).toEqual([
+      empty('2026-03-14'),
+      empty('2026-03-15'),
+      reported('2026-03-16'),
+    ]);
+  });
+
+  it.each([
+    // Pacific Time is UTC-7 in March and UTC-8 in January.
+    ['2026-03-16T06:59:59Z', '2026-03-14', '2026-03-17', ['2026-03-15', '2026-03-16']],
+    ['2026-03-16T07:00:00Z', '2026-03-14', '2026-03-17', ['2026-03-16']],
+    ['2026-01-16T07:59:59Z', '2026-01-14', '2026-01-17', ['2026-01-15', '2026-01-16']],
+    ['2026-01-16T08:00:00Z', '2026-01-14', '2026-01-17', ['2026-01-16']],
+  ])('starts on the Pacific day of a channel created at %s', async (created, from, last, days) => {
+    createdAt(created);
+    reportDays(last);
+    const to = last.replace('-17', '-20');
+    expect((await dailyMetrics(from, to)).slice(0, -1)).toEqual([
+      ...days.map(empty),
+      reported(last),
+    ]);
+  });
+
+  it('starts at the first reported day when the creation date is missing', async () => {
+    createdAt(undefined);
+    reportDays('2026-03-16', '2026-03-18');
+    expect((await dailyMetrics()).slice(0, -1)).toEqual([
+      reported('2026-03-16'),
+      empty('2026-03-17'),
+      reported('2026-03-18'),
+    ]);
   });
 
   it('does not invent days when Analytics has no rows yet', async () => {
