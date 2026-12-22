@@ -1,59 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { facebookProvider, instagramProvider } from '.';
-import { ProviderError } from '../types';
-import insights from './__fixtures__/insights.json';
-import facebookPostInsights from './__fixtures__/fb-post-insights.json';
-import instagramPostInsights from './__fixtures__/ig-media-insights.json';
-import instagramMedia from './__fixtures__/ig-media.json';
-import instagramProfile from './__fixtures__/instagram-profile.json';
-import longToken from './__fixtures__/long-token.json';
-import pagePosts from './__fixtures__/page-posts.json';
-import pages from './__fixtures__/pages.json';
-import shortToken from './__fixtures__/short-token.json';
+import { calls, callsTo, env, failure, reply, setupFakeMeta } from './test-helpers';
 
-const env: { current: Record<string, string> } = { current: {} };
-vi.mock('@/shared/config/env', () => ({ getEnv: () => env.current }));
-
-type Reply = { status?: number; body: unknown };
-const replies = new Map<string, Reply[]>();
-const calls: { url: URL; init: RequestInit }[] = [];
-
-function reply(route: string, ...answers: Reply[]): void {
-  replies.set(route, answers);
-}
-
-function callsTo(path: string) {
-  return calls.filter(({ url }) => url.pathname.endsWith(path));
-}
-
-function setup(): void {
-  beforeEach(() => {
-    env.current = { META_APP_ID: 'fixture-app', META_APP_SECRET: 'fixture-secret' };
-    calls.length = 0;
-    replies.clear();
-    reply('oauth/access_token', { body: shortToken }, { body: longToken });
-    reply('me/accounts', { body: pages });
-    reply('/ig-1', { body: instagramProfile });
-    reply('/insights', { body: insights });
-    reply('/media', { body: instagramMedia });
-    reply('/media-1/insights', { body: instagramPostInsights });
-    reply('/published_posts', { body: pagePosts });
-    reply('page-1_post-1/insights', { body: facebookPostInsights });
-    vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
-      const url = new URL(input);
-      calls.push({ url, init });
-      const match = [...replies.keys()]
-        .sort((a, b) => b.length - a.length)
-        .find((route) => url.pathname.endsWith(route));
-      const queue = match ? replies.get(match) : undefined;
-      const answer = queue && queue.length > 1 ? queue.shift() : queue?.[0];
-      const body = typeof answer?.body === 'string' ? answer.body : JSON.stringify(answer?.body);
-      return new Response(body, { status: answer?.status ?? 200 });
-    });
-  });
-  afterEach(() => vi.unstubAllGlobals());
-}
+vi.mock('@/shared/config/env', async () => {
+  const { env } = await import('./test-helpers');
+  return { getEnv: () => env.current };
+});
 
 function exchange(provider: typeof facebookProvider | typeof instagramProvider) {
   return provider.exchangeCode({
@@ -63,16 +16,7 @@ function exchange(provider: typeof facebookProvider | typeof instagramProvider) 
   });
 }
 
-async function failure(action: Promise<unknown>): Promise<ProviderError> {
-  const error = await action.then(
-    () => undefined,
-    (reason: unknown) => reason,
-  );
-  if (!(error instanceof ProviderError)) throw new Error('Expected ProviderError');
-  return error;
-}
-
-setup();
+setupFakeMeta();
 
 describe('Meta provider registration and configuration', () => {
   it('exposes separate platforms and read-only capabilities', () => {
@@ -176,7 +120,10 @@ describe('Meta read operations', () => {
       '2026-03-19',
       '2026-03-20',
     );
-    expect(result).toEqual([{ date: '2026-03-19', reach: 42 }, { date: '2026-03-20', followers: 123 }]);
+    expect(result).toEqual([
+      { date: '2026-03-19', reach: 42 },
+      { date: '2026-03-20', followers: 123 },
+    ]);
     expect(result[0]?.impressions).toBeUndefined();
     expect(callsTo('/insights')[0]?.url.searchParams.get('metric')).toBe('reach');
     expect(callsTo('/insights')[0]?.url.searchParams.get('metric_type')).toBe('time_series');

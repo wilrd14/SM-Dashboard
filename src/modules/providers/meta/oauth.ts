@@ -4,16 +4,14 @@ import { getEnv } from '@/shared/config/env';
 
 import { providerFetch } from '../http';
 import { ProviderError, type SocialProvider, type TokenSet } from '../types';
-import { pagedGet, parseJson } from './api';
+import { GRAPH_VERSION, pagedGet, parseJson } from './api';
 import { accountsSchema, tokenSchema } from './schemas';
 
-// Page-linked Instagram uses Facebook Login for Business and the instagram_* permission family:
-// https://developers.facebook.com/documentation/instagram-platform/overview
-// Graph API versioned login: https://developers.facebook.com/docs/graph-api/guides/versioning
-import { GRAPH_VERSION } from './api';
+// Login dialog and code exchange: https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/
 const AUTH_URL = `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth`;
 const TOKEN_URL = `https://graph.facebook.com/${GRAPH_VERSION}/oauth/access_token`;
-// Long-lived user tokens are valid for 60 days and can be refreshed: https://developers.facebook.com/documentation/instagram-platform/overview#authentication-and-authorization
+// Page-linked Instagram uses Facebook Login and the instagram_* permission family:
+// https://developers.facebook.com/documentation/instagram-platform/overview
 const SCOPES = [
   'pages_show_list',
   'pages_read_engagement',
@@ -82,6 +80,7 @@ async function requestToken(params: Record<string, string>): Promise<z.output<ty
   return parseJson(response, tokenSchema);
 }
 
+// Long-lived user tokens last 60 days and can be refreshed: https://developers.facebook.com/documentation/instagram-platform/overview#authentication-and-authorization
 /** Exchanges the login code and upgrades it to the long-lived user token used to retrieve Pages. */
 export async function exchangeUserToken(
   p: Parameters<SocialProvider['exchangeCode']>[0],

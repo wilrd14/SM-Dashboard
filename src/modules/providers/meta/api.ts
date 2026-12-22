@@ -86,3 +86,15 @@ export async function pagedGet<Schema extends z.ZodType>(
   return pages;
 }
 
+/** Uses the fallback when Meta refuses a request for good. Any other failure still propagates. */
+export async function unlessPermanent<Value, Fallback>(
+  request: Promise<Value>,
+  fallback: (error: ProviderError) => Fallback,
+): Promise<Value | Fallback> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ProviderError && error.kind === 'permanent') return fallback(error);
+    throw error;
+  }
+}

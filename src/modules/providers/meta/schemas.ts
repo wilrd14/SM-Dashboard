@@ -74,7 +74,9 @@ export const pagePostSchema = z.object({
   created_time: z.coerce.date(),
   permalink_url: z.url(),
   full_picture: z.url().optional(),
-  attachments: z.object({ data: z.array(z.object({ media_type: z.string().optional() })).default([]) }).optional(),
+  attachments: z
+    .object({ data: z.array(z.object({ media_type: z.string().optional() })).default([]) })
+    .optional(),
   shares: z.object({ count: z.number().nonnegative() }).optional(),
   reactions: z.object({ summary: z.object({ total_count: z.number().nonnegative() }) }).optional(),
   comments: z.object({ summary: z.object({ total_count: z.number().nonnegative() }) }).optional(),
