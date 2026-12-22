@@ -129,6 +129,16 @@ describe('concurrent requests on one account', () => {
     expect(await snapshots()).toBe(10);
   });
 
+  it('skips an account that was synced after the cron started', async () => {
+    const accountId = accountIds[0] ?? '';
+    const cronStart = new Date();
+    await syncAccount(accountId, 'manual');
+    expect(await syncAccount(accountId, 'cron', cronStart)).toMatchObject({
+      data: { skipped: true },
+    });
+    expect(await syncRuns(accountId)).toHaveLength(1);
+  });
+
   it('syncAccountNow answers RATE_LIMITED, without notifying, while a run is open', async () => {
     const accountId = accountIds[0] ?? '';
     await client`insert into sync_run (social_account_id, trigger) values (${accountId}, 'cron')`;
