@@ -63,6 +63,7 @@ export interface SocialProvider {
     codeVerifier: string;
   }): Promise<{ tokens: TokenSet; profile: ExternalProfile }>;
   refreshTokens(tokens: TokenSet): Promise<TokenSet>;
+  /** `to` is the UTC day the sync started: totals that have no history are dated on it. */
   fetchDailyMetrics(
     tokens: TokenSet,
     externalId: string,

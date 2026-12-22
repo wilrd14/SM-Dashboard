@@ -90,6 +90,7 @@ export const dailyReportSchema = z
     z.array(
       z.object({
         day: z.iso.date(),
+        views: z.number().int(),
         likes: z.number().int(),
         comments: z.number().int(),
         shares: z.number().int(),

@@ -9,12 +9,16 @@ export const NO_CHANNEL = 'The Google account has no YouTube channel';
 // https://developers.google.com/youtube/v3/docs/core_errors
 // https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto
 const LIMIT_REASON =
-  /\breason:(quotaExceeded|rateLimitExceeded|userRateLimitExceeded|dailyLimitExceeded|RATE_LIMIT_EXCEEDED)\b/;
-const PROJECT_REASON = /\breason:(accessNotConfigured|SERVICE_DISABLED)\b/;
+  /\breason:(quotaExceeded|[a-zA-Z]*[lL]imitExceeded(Unreg)?|RATE_LIMIT_EXCEEDED)\b/;
+const PROJECT_REASON =
+  /\breason:(accessNotConfigured|SERVICE_DISABLED|CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED)\b/;
 const RECONNECT_REASON =
   /\breason:(insufficientPermissions|forbidden|ACCESS_TOKEN_SCOPE_INSUFFICIENT)\b/;
 
-/** Google answers 403 for quota, disabled API and permissions: only the last needs the user. */
+/**
+ * Google answers 403 for quota, project problems and permissions: only the last needs the user.
+ * `forbidden` can come with any of them, so it counts only when no other cause does.
+ */
 function kindOf403(message: string): ProviderError['kind'] {
   if (LIMIT_REASON.test(message)) {
     return 'rate_limited';

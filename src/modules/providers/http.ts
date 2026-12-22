@@ -66,12 +66,15 @@ const KNOWN_CODES = [
   'redirect_uri_mismatch|deleted_client',
   // Google, https://developers.google.com/youtube/v3/docs/core_errors
   'quotaExceeded|rateLimitExceeded|userRateLimitExceeded|dailyLimitExceeded',
+  'concurrentLimitExceeded|limitExceeded|servingLimitExceeded|variableTermLimitExceeded',
+  'dailyLimitExceededUnreg',
   'accessNotConfigured|insufficientPermissions|forbidden|authError',
   // YouTube, https://developers.google.com/youtube/v3/docs/errors
   'youtubeSignupRequired|playlistNotFound|channelClosed|channelSuspended',
   'authenticatedUserAccountClosed|authenticatedUserAccountSuspended',
   // Google ErrorInfo, https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto
   'RATE_LIMIT_EXCEEDED|SERVICE_DISABLED|ACCESS_TOKEN_SCOPE_INSUFFICIENT',
+  'CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED',
 ].join('|');
 const ERROR_CODES = new RegExp(
   `"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\\s*:\\s*(?:"(?:${KNOWN_CODES})"|\\d{1,9}\\b)`,

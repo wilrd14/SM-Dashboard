@@ -113,6 +113,7 @@ function toPost({ id, snippet, statistics }: Video): ExternalPostData {
     mediaType: 'video',
     thumbnailUrl: thumbnailUrl(snippet.thumbnails),
     metrics: {
+      impressions: statistics.viewCount,
       views: statistics.viewCount,
       likes: statistics.likeCount,
       comments: statistics.commentCount,
@@ -122,12 +123,13 @@ function toPost({ id, snippet, statistics }: Video): ExternalPostData {
 
 export const youtubeProvider: SocialProvider = {
   platform: 'youtube',
-  // Channel reports have no daily reach or profile visits, and thumbnail impressions exist only in
-  // the asynchronous Reporting API: https://developers.google.com/youtube/analytics/channel_reports
+  // Views count as impressions (product decision): thumbnail impressions exist only in the
+  // asynchronous Reporting API. Channel reports have no daily reach or profile visits:
+  // https://developers.google.com/youtube/analytics/channel_reports
   capabilities: {
     metrics: {
       followers: true,
-      impressions: false,
+      impressions: true,
       reach: false,
       engagements: true,
       profileViews: false,
@@ -144,7 +146,7 @@ export const youtubeProvider: SocialProvider = {
   /**
    * Analytics runs 48 to 72 h late and leaves those days out, so they are not returned either:
    * https://developers.google.com/youtube/analytics/data_model#data-freshness-and-latency
-   * There is no history of the subscriber total, so the current one goes only on today's row.
+   * There is no history of the subscriber total, so the current one goes only on the day of the sync.
    * Analytics days run in Pacific Time: https://developers.google.com/youtube/analytics/dimensions
    */
   async fetchDailyMetrics({ accessToken }, externalId, from, to) {
@@ -155,21 +157,20 @@ export const youtubeProvider: SocialProvider = {
         startDate: from,
         endDate: to,
         dimensions: 'day',
-        metrics: 'likes,comments,shares',
+        metrics: 'views,likes,comments,shares',
       },
       accessToken,
       dailyReportSchema,
     );
     const rows = new Map<string, DailyAccountMetrics>(
-      report.map(({ day, likes, comments, shares }) => [
+      report.map(({ day, views, likes, comments, shares }) => [
         day,
-        { date: day, engagements: likes + comments + shares },
+        { date: day, impressions: views, engagements: likes + comments + shares },
       ]),
     );
     const followers = await fetchSubscribers(accessToken, externalId);
-    const today = new Date().toISOString().slice(0, 10);
-    if (followers !== undefined && from <= today && today <= to) {
-      rows.set(today, { ...rows.get(today), date: today, followers });
+    if (followers !== undefined) {
+      rows.set(to, { ...rows.get(to), date: to, followers });
     }
     return [...rows.values()];
   },

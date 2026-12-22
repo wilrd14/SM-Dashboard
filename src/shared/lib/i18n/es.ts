@@ -63,7 +63,8 @@ export const es = {
     },
     impressions: {
       label: 'Impresiones',
-      definition: 'Veces que se mostró tu contenido, contando las repeticiones.',
+      definition:
+        'Veces que se mostró tu contenido, contando las repeticiones. En YouTube son las visualizaciones.',
     },
     reach: { label: 'Alcance', definition: 'Personas distintas que vieron tu contenido.' },
     engagements: {

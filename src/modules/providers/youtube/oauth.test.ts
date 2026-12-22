@@ -46,7 +46,7 @@ describe('configuration', () => {
   it('reports only the metrics YouTube really gives', () => {
     expect(youtubeProvider.capabilities.metrics).toEqual({
       followers: true,
-      impressions: false,
+      impressions: true,
       reach: false,
       engagements: true,
       profileViews: false,

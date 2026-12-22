@@ -31,10 +31,10 @@ function recentPosts(since = '2026-03-01T00:00:00Z') {
 setupFakeGoogle();
 
 describe('fetchDailyMetrics', () => {
-  it('returns the reported days and puts the subscriber count only on today', async () => {
+  it('returns the reported days and puts the subscriber count only on the last one', async () => {
     expect(await dailyMetrics()).toEqual([
-      { date: '2026-03-16', engagements: 24 },
-      { date: '2026-03-17', engagements: 0 },
+      { date: '2026-03-16', impressions: 300, engagements: 24 },
+      { date: '2026-03-17', impressions: 0, engagements: 0 },
       { date: '2026-03-20', followers: 12300 },
     ]);
     expect(Object.fromEntries(callsTo('reports')[0]?.url.searchParams ?? [])).toEqual({
@@ -42,7 +42,7 @@ describe('fetchDailyMetrics', () => {
       startDate: '2026-03-14',
       endDate: '2026-03-20',
       dimensions: 'day',
-      metrics: 'likes,comments,shares',
+      metrics: 'views,likes,comments,shares',
     });
   });
 
@@ -51,9 +51,9 @@ describe('fetchDailyMetrics', () => {
     expect(await dailyMetrics()).toEqual([{ date: '2026-03-20', followers: 12300 }]);
   });
 
-  it('does not date the current count in a past range', async () => {
-    const rows = await dailyMetrics('2026-03-10', '2026-03-17');
-    expect(rows.map((row) => row.date)).toEqual(['2026-03-16', '2026-03-17']);
+  it('dates the subscriber count on the day the sync started, even past midnight', async () => {
+    vi.setSystemTime(new Date('2026-03-21T00:01:00Z'));
+    expect((await dailyMetrics()).at(-1)).toEqual({ date: '2026-03-20', followers: 12300 });
   });
 
   it('omits followers when the count is not returned', async () => {
@@ -82,7 +82,7 @@ describe('fetchRecentPosts', () => {
         permalink: 'https://www.youtube.com/watch?v=video-0001',
         mediaType: 'video',
         thumbnailUrl: 'https://example.com/v1-320.jpg',
-        metrics: { views: 1500, likes: 120, comments: 0 },
+        metrics: { impressions: 1500, views: 1500, likes: 120, comments: 0 },
       },
       {
         externalId: 'video-0002',
@@ -91,7 +91,7 @@ describe('fetchRecentPosts', () => {
         permalink: 'https://www.youtube.com/watch?v=video-0002',
         mediaType: 'video',
         thumbnailUrl: undefined,
-        metrics: { views: 30, likes: undefined, comments: undefined },
+        metrics: { impressions: 30, views: 30, likes: undefined, comments: undefined },
       },
     ]);
     const ids = new Set(posts.map((post) => post.externalId));
@@ -159,6 +159,32 @@ describe('API errors', () => {
       reply(route, { status, body: errors[name] });
       expect(await failure(action())).toMatchObject({ kind, status, message });
     }
+  });
+
+  it.each([
+    ['quotaExceeded', 'rate_limited'],
+    ['rateLimitExceeded', 'rate_limited'],
+    ['userRateLimitExceeded', 'rate_limited'],
+    ['dailyLimitExceeded', 'rate_limited'],
+    ['dailyLimitExceededUnreg', 'rate_limited'],
+    ['concurrentLimitExceeded', 'rate_limited'],
+    ['limitExceeded', 'rate_limited'],
+    ['servingLimitExceeded', 'rate_limited'],
+    ['variableTermLimitExceeded', 'rate_limited'],
+    ['RATE_LIMIT_EXCEEDED', 'rate_limited'],
+    ['accessNotConfigured', 'permanent'],
+    ['SERVICE_DISABLED', 'permanent'],
+    ['CONSUMER_SUSPENDED', 'permanent'],
+    ['CONSUMER_INVALID', 'permanent'],
+    ['BILLING_DISABLED', 'permanent'],
+    ['GCP_SUSPENDED', 'permanent'],
+  ])('does not ask to reconnect for forbidden with %s', async (reason, kind) => {
+    const error = { ...errors.forbidden.error, status: 'PERMISSION_DENIED', details: [{ reason }] };
+    reply('reports', { status: 403, body: { error } });
+    expect(await failure(dailyMetrics())).toMatchObject({
+      kind,
+      message: `HTTP 403 code:403 reason:forbidden status:PERMISSION_DENIED reason:${reason}`,
+    });
   });
 
   it.each([
