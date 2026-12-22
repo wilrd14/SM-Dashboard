@@ -1,7 +1,7 @@
 import { getValidTokens, markNeedsReauth, providerErrorCode } from '@/modules/accounts/service';
 import { notify } from '@/modules/notifications/service';
 import { getProvider } from '@/modules/providers/registry';
-import { ProviderError, type ExternalPostData } from '@/modules/providers/types';
+import { ProviderError, type ExternalPostData, type TokenSet } from '@/modules/providers/types';
 import { appError, type ErrorCode } from '@/shared/lib/errors';
 import { es } from '@/shared/lib/i18n/es';
 import { errorReason, logger } from '@/shared/lib/logger';
@@ -12,11 +12,13 @@ import {
   closeStaleSyncRuns,
   findSyncTarget,
   finishSyncRun,
+  isRunOpen,
   listAccountsDueForSync,
   markSynced,
   startSyncRun,
   upsertDailyMetrics,
   upsertPostsWithSnapshots,
+  type OpenRun,
   type SyncTarget,
   type SyncTrigger,
 } from './write-repository';
@@ -60,44 +62,55 @@ class SyncFailure extends Error {
   }
 }
 
-async function fetchAndStore(target: SyncTarget, now: Date): Promise<void> {
+async function requireTokens(target: SyncTarget, now: Date): Promise<TokenSet> {
   const tokens = await getValidTokens(target.id, now);
+  if (!tokens.ok) {
+    throw new SyncFailure(tokens.error.code, tokens.error.message);
+  }
+  return tokens.data;
+}
+
+async function fetchAndStore(
+  target: SyncTarget,
+  run: OpenRun,
+  tokens: TokenSet,
+  now: Date,
+): Promise<void> {
   const provider = getProvider(target.platform);
-  if (!tokens.ok || !provider) {
-    throw new SyncFailure(
-      tokens.ok ? 'PROVIDER_PERMANENT' : tokens.error.code,
-      tokens.ok ? 'Platform is not configured' : tokens.error.message,
-    );
+  if (!provider) {
+    throw new SyncFailure('PROVIDER_PERMANENT', 'Platform is not configured');
   }
   const firstSync = target.lastSyncedAt === null;
   const metricDays = firstSync ? FIRST_SYNC_DAYS : METRIC_DAYS;
   const postDays = firstSync ? FIRST_SYNC_DAYS : POST_DAYS;
 
   const daily = await provider.fetchDailyMetrics(
-    tokens.data,
+    tokens,
     target.externalId,
     isoDay(new Date(now.getTime() - (metricDays - 1) * DAY_MS)),
     isoDay(now),
   );
   await upsertDailyMetrics(
     target.id,
+    run.runId,
     uniqueBy(daily, (row) => row.date),
   );
 
   const posts = await provider.fetchRecentPosts(
-    tokens.data,
+    tokens,
     target.externalId,
     new Date(now.getTime() - postDays * DAY_MS),
   );
   await upsertPostsWithSnapshots(
     target.id,
+    run,
     uniqueBy(posts, (post) => post.externalId).map((post) => ({
       ...post,
       engagements: postEngagements(post.metrics),
     })),
     now,
   );
-  await markSynced(target.id, now);
+  await markSynced(target.id, run.runId, now);
 }
 
 function failureOf(error: unknown): SyncFailure {
@@ -110,10 +123,17 @@ function failureOf(error: unknown): SyncFailure {
   return new SyncFailure('INTERNAL', errorReason(error));
 }
 
-async function reportFailure(target: SyncTarget, failure: SyncFailure): Promise<void> {
+async function reportFailure(
+  target: SyncTarget,
+  failure: SyncFailure,
+  tokens: TokenSet | undefined,
+): Promise<void> {
   if (failure.code === 'PROVIDER_AUTH') {
-    // Creates the `account_needs_reauth` notification once per transition.
-    await markNeedsReauth(target.id, failure.message);
+    // Creates the `account_needs_reauth` notification once per transition. Without tokens it was
+    // their renewal that failed, and `getValidTokens` has already marked the account.
+    if (tokens) {
+      await markNeedsReauth(target.id, failure.message, tokens.accessToken);
+    }
     return;
   }
   await notify(
@@ -129,9 +149,10 @@ async function recordFailure(
   target: SyncTarget,
   runId: string,
   failure: SyncFailure,
+  tokens: TokenSet | undefined,
 ): Promise<void> {
   try {
-    await reportFailure(target, failure);
+    await reportFailure(target, failure, tokens);
   } finally {
     await finishSyncRun(runId, {
       status: 'error',
@@ -145,7 +166,8 @@ async function recordFailure(
  * Syncs one account (SYSTEM-ARCHITECTURE.md §9): opens a `sync_run`, upserts daily metrics
  * and recent posts with a snapshot, and closes the run. A failure leaves the run in `error`,
  * notifies the owner and, on an auth error, moves the account to `needs_reauth`. When another
- * run already covers this request nothing is synced: it returns that run with `skipped`.
+ * run already covers this request nothing is synced: it returns that run with `skipped`. So does
+ * a run that was closed meanwhile, for example replaced by a reconnection: it stops writing.
  */
 export async function syncAccount(
   accountId: string,
@@ -156,15 +178,18 @@ export async function syncAccount(
   if (!target) {
     return err(appError('NOT_FOUND', 'Account not found'));
   }
-  const { runId, opened } = await startSyncRun(accountId, trigger, now);
+  const { opened, ...run } = await startSyncRun(accountId, trigger, now);
+  const { runId } = run;
   const startedAt = Date.now();
   const fields = { runId, accountId, userId: target.userId, platform: target.platform, trigger };
   if (!opened) {
     logger.info('Sync skipped, another run covers it', fields);
     return ok({ runId, skipped: true });
   }
+  let tokens: TokenSet | undefined;
   try {
-    await fetchAndStore(target, now);
+    tokens = await requireTokens(target, now);
+    await fetchAndStore(target, run, tokens, now);
     await finishSyncRun(runId, { status: 'success' });
     logger.info('Sync run finished', {
       ...fields,
@@ -173,6 +198,10 @@ export async function syncAccount(
     });
     return ok({ runId });
   } catch (error) {
+    if (!(await isRunOpen(runId))) {
+      logger.info('Sync run stopped, it was already closed', fields);
+      return ok({ runId, skipped: true });
+    }
     const failure = failureOf(error);
     logger.error('Sync run finished', {
       ...fields,
@@ -181,7 +210,7 @@ export async function syncAccount(
       errorCode: failure.code,
       reason: failure.message,
     });
-    await recordFailure(target, runId, failure);
+    await recordFailure(target, runId, failure, tokens);
     return err(appError(failure.code, 'Sync failed'));
   }
 }

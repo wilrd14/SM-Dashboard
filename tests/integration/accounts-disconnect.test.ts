@@ -143,7 +143,7 @@ describe('token renewal and reauth', () => {
     vi.spyOn(mockProvider, 'refreshTokens').mockRejectedValue(new ProviderError('auth', 'revoked'));
 
     const result = await getValidTokens(accountId);
-    await markNeedsReauth(accountId, 'again');
+    await markNeedsReauth(accountId, 'again', 'mock-access-revoked');
 
     expect(result).toMatchObject({ ok: false, error: { code: 'PROVIDER_AUTH' } });
     const [account] = await client`select status from social_account where id = ${accountId}`;

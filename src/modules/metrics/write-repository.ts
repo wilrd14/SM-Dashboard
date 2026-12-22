@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import {
@@ -25,6 +25,9 @@ export type SyncTarget = {
   handle: string;
   lastSyncedAt: Date | null;
 };
+
+/** `replacedFrom` is when the run this one replaced had started. */
+export type OpenRun = { runId: string; replacedFrom?: Date };
 
 export type PostToStore = ExternalPostData & { engagements: number | null };
 
@@ -87,23 +90,66 @@ export async function claimManualSync(
   return exists ? 'rate_limited' : 'not_found';
 }
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// Makes everything that opens a run or stores its data on an account go one after the other.
+async function lockAccount(tx: Transaction, accountId: string): Promise<void> {
+  await tx
+    .select({ id: socialAccount.id })
+    .from(socialAccount)
+    .where(eq(socialAccount.id, accountId))
+    .for('no key update');
+}
+
+/** False once the run was replaced, went stale or lost its account: it must not write anymore. */
+export async function isRunOpen(
+  runId: string,
+  executor: Pick<Transaction, 'select'> = db,
+): Promise<boolean> {
+  const rows = await executor
+    .select({ id: syncRun.id })
+    .from(syncRun)
+    .where(and(eq(syncRun.id, runId), eq(syncRun.status, 'running')));
+  return rows.length > 0;
+}
+
+async function lockForOpenRun(tx: Transaction, accountId: string, runId: string): Promise<void> {
+  await lockAccount(tx, accountId);
+  if (!(await isRunOpen(runId, tx))) {
+    throw new Error('Sync run is closed');
+  }
+}
+
+async function replaceOpenRuns(tx: Transaction, accountId: string): Promise<Date | undefined> {
+  const now = new Date();
+  const replaced = await tx
+    .update(syncRun)
+    .set({
+      status: 'error',
+      errorCode: 'CONFLICT',
+      errorMessage: 'Replaced by a new connection',
+      finishedAt: now,
+      updatedAt: now,
+    })
+    .where(and(eq(syncRun.socialAccountId, accountId), eq(syncRun.status, 'running')))
+    .returning({ startedAt: syncRun.startedAt });
+  return replaced.map((run) => run.startedAt).sort((a, b) => a.getTime() - b.getTime())[0];
+}
+
 /**
  * Opens a run unless another one already covers the request: it is still in progress or it
  * succeeded after `requestedAt`. Then returns that run with `opened: false`, so overlapping
- * syncs never store the same snapshots twice (RNF-05).
+ * syncs never store the same snapshots twice (RNF-05). A `connect` run replaces the open one
+ * instead, because that one works with the previous tokens.
  */
 export async function startSyncRun(
   accountId: string,
   trigger: SyncTrigger,
   requestedAt: Date,
-): Promise<{ runId: string; opened: boolean }> {
+): Promise<OpenRun & { opened: boolean }> {
   return db.transaction(async (tx) => {
-    // Locking the account makes concurrent requests decide one after the other.
-    await tx
-      .select({ id: socialAccount.id })
-      .from(socialAccount)
-      .where(eq(socialAccount.id, accountId))
-      .for('no key update');
+    await lockAccount(tx, accountId);
+    const replacedFrom = trigger === 'connect' ? await replaceOpenRuns(tx, accountId) : undefined;
     const [covering] = await tx
       .select({ id: syncRun.id })
       .from(syncRun)
@@ -127,7 +173,7 @@ export async function startSyncRun(
     if (!row) {
       throw new Error('Sync run insert returned no row');
     }
-    return { runId: row.id, opened: true };
+    return { runId: row.id, opened: true, replacedFrom };
   });
 }
 
@@ -169,43 +215,49 @@ export async function closeStaleSyncRuns(): Promise<number> {
 /** Upserts by `(account, date)`: running twice never duplicates a day. */
 export async function upsertDailyMetrics(
   accountId: string,
+  runId: string,
   rows: DailyAccountMetrics[],
 ): Promise<void> {
   if (rows.length === 0) {
     return;
   }
-  await db
-    .insert(accountMetricDaily)
-    .values(
-      rows.map((row) => ({
-        socialAccountId: accountId,
-        date: row.date,
-        followers: row.followers ?? null,
-        impressions: row.impressions ?? null,
-        reach: row.reach ?? null,
-        engagements: row.engagements ?? null,
-        profileViews: row.profileViews ?? null,
-      })),
-    )
-    .onConflictDoUpdate({
-      target: [accountMetricDaily.socialAccountId, accountMetricDaily.date],
-      set: {
-        followers: sql`excluded.followers`,
-        impressions: sql`excluded.impressions`,
-        reach: sql`excluded.reach`,
-        engagements: sql`excluded.engagements`,
-        profileViews: sql`excluded.profile_views`,
-        updatedAt: new Date(),
-      },
-    });
+  await db.transaction(async (tx) => {
+    await lockForOpenRun(tx, accountId, runId);
+    await tx
+      .insert(accountMetricDaily)
+      .values(
+        rows.map((row) => ({
+          socialAccountId: accountId,
+          date: row.date,
+          followers: row.followers ?? null,
+          impressions: row.impressions ?? null,
+          reach: row.reach ?? null,
+          engagements: row.engagements ?? null,
+          profileViews: row.profileViews ?? null,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [accountMetricDaily.socialAccountId, accountMetricDaily.date],
+        set: {
+          followers: sql`excluded.followers`,
+          impressions: sql`excluded.impressions`,
+          reach: sql`excluded.reach`,
+          engagements: sql`excluded.engagements`,
+          profileViews: sql`excluded.profile_views`,
+          updatedAt: new Date(),
+        },
+      });
+  });
 }
 
 /**
  * Upserts posts by `(account, external_id)` and adds one metrics snapshot per post at
- * `capturedAt` (snapshots are a history, so each run adds one).
+ * `capturedAt` (snapshots are a history, so each run adds one, in place of the one stored by
+ * the run it replaced).
  */
 export async function upsertPostsWithSnapshots(
   accountId: string,
+  run: OpenRun,
   posts: PostToStore[],
   capturedAt: Date,
 ): Promise<void> {
@@ -213,6 +265,7 @@ export async function upsertPostsWithSnapshots(
     return;
   }
   await db.transaction(async (tx) => {
+    await lockForOpenRun(tx, accountId, run.runId);
     const stored = await tx
       .insert(externalPost)
       .values(
@@ -239,6 +292,16 @@ export async function upsertPostsWithSnapshots(
       })
       .returning({ id: externalPost.id, externalId: externalPost.externalId });
     const ids = new Map(stored.map((row) => [row.externalId, row.id]));
+    if (run.replacedFrom) {
+      await tx
+        .delete(postMetricSnapshot)
+        .where(
+          and(
+            inArray(postMetricSnapshot.externalPostId, [...ids.values()]),
+            gte(postMetricSnapshot.createdAt, run.replacedFrom),
+          ),
+        );
+    }
     await tx.insert(postMetricSnapshot).values(
       posts.flatMap((post) => {
         const externalPostId = ids.get(post.externalId);
@@ -265,9 +328,12 @@ export async function upsertPostsWithSnapshots(
   });
 }
 
-export async function markSynced(accountId: string, at: Date): Promise<void> {
-  await db
-    .update(socialAccount)
-    .set({ lastSyncedAt: at, updatedAt: at })
-    .where(eq(socialAccount.id, accountId));
+export async function markSynced(accountId: string, runId: string, at: Date): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockForOpenRun(tx, accountId, runId);
+    await tx
+      .update(socialAccount)
+      .set({ lastSyncedAt: at, updatedAt: at })
+      .where(eq(socialAccount.id, accountId));
+  });
 }

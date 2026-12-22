@@ -74,14 +74,23 @@ export async function disconnectAccount(userId: string, accountId: string): Prom
 
 /**
  * Marks the account as needing reauthentication and notifies its owner (RF-13). The
- * notification is created only when the status actually changes.
+ * notification is created only when the status actually changes. Nothing happens if the account
+ * no longer has `rejectedAccessToken`: it was reconnected while that token was in use.
  */
-export async function markNeedsReauth(accountId: string, reason: string): Promise<Result<void>> {
+export async function markNeedsReauth(
+  accountId: string,
+  reason: string,
+  rejectedAccessToken: string,
+): Promise<Result<void>> {
   const account = await getTokensForAccount(accountId);
   if (!account) {
     return err(appError('NOT_FOUND', 'Account not found'));
   }
-  const changed = await setNeedsReauth(accountId);
+  if (decryptSecret(account.accessTokenEnc) !== rejectedAccessToken) {
+    logger.info('Rejected token is no longer in use', { accountId, userId: account.userId });
+    return ok(undefined);
+  }
+  const changed = await setNeedsReauth(accountId, account.accessTokenEnc);
   logger.warn('Social account needs reauthentication', {
     accountId,
     userId: account.userId,
@@ -104,10 +113,14 @@ function needsRefresh(tokens: TokenSet, now: Date): boolean {
   );
 }
 
-async function refreshFailed(accountId: string, error: unknown): Promise<Result<TokenSet>> {
+async function refreshFailed(
+  accountId: string,
+  tokens: TokenSet,
+  error: unknown,
+): Promise<Result<TokenSet>> {
   if (error instanceof ProviderError) {
     if (error.kind === 'auth') {
-      await markNeedsReauth(accountId, error.message);
+      await markNeedsReauth(accountId, error.message, tokens.accessToken);
     } else {
       logger.warn('Token refresh failed', { accountId, kind: error.kind, reason: error.message });
     }
@@ -146,9 +159,9 @@ export async function getValidTokens(
       ...refreshed,
       refreshToken: refreshed.refreshToken ?? tokens.refreshToken,
     };
-    await saveRefreshedTokens(accountId, encryptTokens(merged));
+    await saveRefreshedTokens(accountId, encryptTokens(merged), stored.accessTokenEnc);
     return ok(merged);
   } catch (error) {
-    return refreshFailed(accountId, error);
+    return refreshFailed(accountId, tokens, error);
   }
 }

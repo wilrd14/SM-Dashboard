@@ -143,27 +143,33 @@ export async function getTokensForAccount(accountId: string): Promise<StoredToke
   return row;
 }
 
-/** Saves refreshed tokens for an account. */
+// Every encryption uses a new IV, so the stored value identifies one exact version of the tokens.
+function withTokens(accountId: string, accessTokenEnc: string) {
+  return and(eq(socialAccount.id, accountId), eq(socialAccount.accessTokenEnc, accessTokenEnc));
+}
+
+/** Saves refreshed tokens unless the ones they come from (`previousEnc`) were replaced. */
 export async function saveRefreshedTokens(
   accountId: string,
   tokens: EncryptedTokens,
+  previousEnc: string,
 ): Promise<void> {
   const { refreshTokenEnc, ...rest } = tokens;
   await db
     .update(socialAccount)
     .set({ ...rest, ...(refreshTokenEnc ? { refreshTokenEnc } : {}), updatedAt: new Date() })
-    .where(eq(socialAccount.id, accountId));
+    .where(withTokens(accountId, previousEnc));
 }
 
 /**
- * Moves an account to `needs_reauth`. Returns false when it already was, so the caller
- * notifies only once per transition.
+ * Moves an account that still has `accessTokenEnc` to `needs_reauth`. Returns false when it
+ * already was, so the caller notifies only once per transition.
  */
-export async function setNeedsReauth(accountId: string): Promise<boolean> {
+export async function setNeedsReauth(accountId: string, accessTokenEnc: string): Promise<boolean> {
   const updated = await db
     .update(socialAccount)
     .set({ status: 'needs_reauth', updatedAt: new Date() })
-    .where(and(eq(socialAccount.id, accountId), ne(socialAccount.status, 'needs_reauth')))
+    .where(and(withTokens(accountId, accessTokenEnc), ne(socialAccount.status, 'needs_reauth')))
     .returning({ id: socialAccount.id });
   return updated.length > 0;
 }

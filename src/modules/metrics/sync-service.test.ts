@@ -10,6 +10,7 @@ const repo = vi.hoisted(() => ({
   closeStaleSyncRuns: vi.fn<typeof WriteRepository.closeStaleSyncRuns>(),
   findSyncTarget: vi.fn<typeof WriteRepository.findSyncTarget>(),
   finishSyncRun: vi.fn<typeof WriteRepository.finishSyncRun>(),
+  isRunOpen: vi.fn<typeof WriteRepository.isRunOpen>(),
   listAccountsDueForSync: vi.fn<typeof WriteRepository.listAccountsDueForSync>(),
   markSynced: vi.fn<typeof WriteRepository.markSynced>(),
   startSyncRun: vi.fn<typeof WriteRepository.startSyncRun>(),
@@ -55,6 +56,7 @@ beforeEach(() => {
     lastSyncedAt: null,
   });
   repo.startSyncRun.mockResolvedValue({ runId: 'run-1', opened: true });
+  repo.isRunOpen.mockResolvedValue(true);
   accounts.getValidTokens.mockResolvedValue({ ok: true, data: TOKENS });
 });
 
@@ -82,7 +84,7 @@ describe('syncAccount', () => {
     });
     await syncAccount(ACCOUNT_ID, 'cron', NOW);
     expect(fetchDailyMetrics.mock.calls[1]?.slice(2)).toEqual(['2026-12-14', '2026-12-20']);
-    expect(repo.markSynced).toHaveBeenCalledWith(ACCOUNT_ID, NOW);
+    expect(repo.markSynced).toHaveBeenCalledWith(ACCOUNT_ID, 'run-1', NOW);
     fetchDailyMetrics.mockRestore();
   });
 
@@ -133,7 +135,11 @@ describe('syncAccount', () => {
     };
     const result = await syncAccount(ACCOUNT_ID, 'cron', NOW);
     expect(!result.ok && result.error.code).toBe('PROVIDER_AUTH');
-    expect(accounts.markNeedsReauth).toHaveBeenCalledWith(ACCOUNT_ID, 'token revoked');
+    expect(accounts.markNeedsReauth).toHaveBeenCalledWith(
+      ACCOUNT_ID,
+      'token revoked',
+      TOKENS.accessToken,
+    );
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 

@@ -88,8 +88,10 @@ describe('accounts service', () => {
     repo.getTokensForAccount.mockResolvedValue(stored(null));
     repo.setNeedsReauth.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
-    await expect(service.markNeedsReauth('acc-1', 'revoked')).resolves.toMatchObject({ ok: true });
-    await service.markNeedsReauth('acc-1', 'revoked');
+    await expect(service.markNeedsReauth('acc-1', 'revoked', 'old-access')).resolves.toMatchObject({
+      ok: true,
+    });
+    await service.markNeedsReauth('acc-1', 'revoked', 'old-access');
 
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledWith(
@@ -100,9 +102,16 @@ describe('accounts service', () => {
     );
   });
 
+  it('does not mark an account whose tokens were replaced meanwhile', async () => {
+    repo.getTokensForAccount.mockResolvedValue(stored(null));
+    await service.markNeedsReauth('acc-1', 'revoked', 'older-access');
+    expect(repo.setNeedsReauth).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it('answers NOT_FOUND when marking an unknown account', async () => {
     repo.getTokensForAccount.mockResolvedValue(undefined);
-    const result = await service.markNeedsReauth('missing', 'x');
+    const result = await service.markNeedsReauth('missing', 'x', 'old-access');
     expect(result).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
     expect(repo.setNeedsReauth).not.toHaveBeenCalled();
   });
@@ -149,7 +158,7 @@ describe('getValidTokens', () => {
     const result = await service.getValidTokens('acc-1', now);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'PROVIDER_AUTH' } });
-    expect(repo.setNeedsReauth).toHaveBeenCalledWith('acc-1');
+    expect(repo.setNeedsReauth).toHaveBeenCalledWith('acc-1', expect.any(String));
     expect(notify).toHaveBeenCalledTimes(1);
   });
 
