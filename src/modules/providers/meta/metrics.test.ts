@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { facebookProvider, instagramProvider } from '.';
 import follows from './__fixtures__/page-follows.json';
 import views from './__fixtures__/page-views-total.json';
-import { callsTo, reply, setupFakeMeta, TOKENS } from './test-helpers';
+import { callsTo, failure, reply, setupFakeMeta, TOKENS } from './test-helpers';
 
 vi.mock('@/shared/config/env', async () => {
   const { env } = await import('./test-helpers');
@@ -60,12 +60,48 @@ describe('Instagram daily metrics', () => {
 
 describe('Page daily metrics', () => {
   it('dates each value on the day that ended, from the first to the last day asked for', async () => {
-    reply('/insights', { body: { data: [...follows.data, ...views.data] } });
+    reply('page_follows', { body: follows });
+    reply('page_views_total', { body: views });
     expect(await pageMetrics()).toEqual([
       { date: '2026-03-07', followers: 11, profileViews: 61 },
       { date: '2026-03-08', followers: 12, profileViews: 62 },
       { date: '2026-03-09', followers: 13, profileViews: 63 },
     ]);
     expect(insightsParams()).toMatchObject({ since: '2026-03-07', until: '2026-03-10' });
+  });
+});
+
+describe('Page metrics that fail', () => {
+  const refused = { status: 400, body: { error: { code: 100 } } };
+
+  it('keeps the views when Meta has retired the follows', async () => {
+    reply('page_follows', refused);
+    reply('page_views_total', { body: views });
+    expect(await pageMetrics('2026-03-09', '2026-03-09')).toEqual([
+      { date: '2026-03-09', followers: undefined, profileViews: 63 },
+    ]);
+  });
+
+  it('keeps the follows when Meta has retired the views', async () => {
+    reply('page_follows', { body: follows });
+    reply('page_views_total', refused);
+    expect(await pageMetrics('2026-03-09', '2026-03-09')).toEqual([
+      { date: '2026-03-09', followers: 13, profileViews: undefined },
+    ]);
+  });
+
+  it('fails when Meta refuses both', async () => {
+    reply('/insights', refused);
+    expect((await failure(pageMetrics())).kind).toBe('permanent');
+  });
+
+  it.each([
+    ['auth', { status: 400, body: { error: { code: 190 } } }],
+    ['rate_limited', { status: 400, body: { error: { code: 4 } } }],
+    ['temporary', { body: '<html>' }],
+  ])('passes on a failure of kind %s in only one metric', async (kind, answer) => {
+    reply('page_follows', { body: follows });
+    reply('page_views_total', answer);
+    expect((await failure(pageMetrics())).kind).toBe(kind);
   });
 });

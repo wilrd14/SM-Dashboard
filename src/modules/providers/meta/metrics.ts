@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
-import type { DailyAccountMetrics, TokenSet } from '../types';
-import { apiGet } from './api';
+import { ProviderError, type DailyAccountMetrics, type TokenSet } from '../types';
+import { apiGet, unlessPermanent } from './api';
 import { instagramProfileSchema, metricsSchema } from './schemas';
 
 type Metrics = z.output<typeof metricsSchema>['data'];
 
 // Page insights: https://developers.facebook.com/docs/graph-api/reference/insights/
 // Retired Page metrics and their replacements: https://developers.facebook.com/documentation/pages-api/platforminsights/page/deprecated-metrics
-const PAGE_INSIGHTS = 'page_follows,page_views_total';
+const PAGE_INSIGHTS = ['page_follows', 'page_views_total'];
 // https://developers.facebook.com/documentation/instagram-platform/api-reference/instagram-user/insights
 const IG_INSIGHTS = 'reach';
 
@@ -66,12 +66,17 @@ export async function fetchPageMetrics(
   from: string,
   to: string,
 ): Promise<DailyAccountMetrics[]> {
-  const { data } = await apiGet(
-    `${id}/insights`,
-    { ...dayRange(from, to), metric: PAGE_INSIGHTS },
-    accessToken,
-    metricsSchema,
+  // One request each: Meta retires Page metrics, and one it no longer knows fails the whole request.
+  const answers = await Promise.all(
+    PAGE_INSIGHTS.map((metric) => {
+      const params = { ...dayRange(from, to), metric };
+      const request = apiGet(`${id}/insights`, params, accessToken, metricsSchema);
+      return unlessPermanent(request, (error) => error);
+    }),
   );
+  const refusals = answers.filter((answer) => answer instanceof ProviderError);
+  if (refusals.length === PAGE_INSIGHTS.length) throw refusals[0];
+  const data = answers.flatMap((answer) => (answer instanceof ProviderError ? [] : answer.data));
   return [...metricRows(data)]
     .filter(([date]) => date >= from && date <= to)
     .map(([date, row]) => ({
