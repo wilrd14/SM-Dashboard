@@ -59,6 +59,22 @@ describe('providerFetch', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the error codes of the body but not its text', async () => {
+    const body = JSON.stringify({
+      error: {
+        message: 'Malformed access token EAAB12secret on "my caption"',
+        type: 'OAuthException',
+        code: 190,
+        reason: 'EAAB12secret',
+      },
+    });
+    const fetchImpl = vi.fn(async () => jsonResponse(400, body));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      kind: 'permanent',
+      message: 'HTTP 400 type:OAuthException code:190',
+    });
+  });
+
   it('maps a timeout to kind temporary', async () => {
     const fetchImpl = vi.fn((_input: string | URL | Request, init?: RequestInit) => {
       return new Promise<Response>((_resolve, reject) => {

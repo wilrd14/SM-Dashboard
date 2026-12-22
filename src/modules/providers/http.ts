@@ -49,12 +49,18 @@ function kindForStatus(status: number): ProviderError['kind'] {
   return 'permanent';
 }
 
+// Machine codes of an error body: numbers, or letters without digits so a token cannot match.
+const ERROR_CODES =
+  /"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\s*:\s*(?:"[A-Za-z_]{1,40}"|\d{1,9}\b)/g;
+
+/** Status and error codes only: the rest of the body can repeat the token or a post's text. */
 async function readErrorMessage(response: Response): Promise<string> {
+  const status = `HTTP ${response.status}`;
   try {
-    const text = await response.text();
-    return text.slice(0, 200) || response.statusText || `HTTP ${response.status}`;
+    const codes = (await response.text()).match(ERROR_CODES) ?? [];
+    return [status, ...codes.slice(0, 5)].join(' ').replaceAll('"', '');
   } catch {
-    return response.statusText || `HTTP ${response.status}`;
+    return status;
   }
 }
 

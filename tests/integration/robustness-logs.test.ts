@@ -106,14 +106,11 @@ describe('a network error that repeats the token', () => {
     expect(await syncRuns(accountId)).toMatchObject([{ error_code: 'PROVIDER_PERMANENT' }]);
   });
 
-  // DEFECT (high once a real network adapter exists, RNF-08): providerFetch copies the start of
-  // the response body into the error message, and the logger only redacts by field name.
-  it.fails('does not write the token to the logs', () => {
+  it('does not write the token to the logs', () => {
     expect(leaked(logs)).toEqual([]);
   });
 
-  // DEFECT (same cause, RNF-01): the plain token also ends up in the database.
-  it.fails('does not store the token in sync_run', async () => {
+  it('does not store the token in sync_run', async () => {
     expect((await syncRuns(accountId))[0]?.error_message).not.toContain(ACCESS);
   });
 });
