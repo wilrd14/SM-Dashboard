@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:cr
 import type { Platform } from '@/modules/providers/types';
 import { getEnv } from '@/shared/config/env';
 import { constantTimeEqual } from '@/shared/lib/constant-time';
-import { logger } from '@/shared/lib/logger';
+import { errorReason, logger } from '@/shared/lib/logger';
 
 import { oauthStatePayloadSchema } from './schemas';
 
@@ -95,7 +95,7 @@ function unseal(cookieValue: string): OAuthStatePayload | undefined {
     const parsed = oauthStatePayloadSchema.safeParse(JSON.parse(openSealed(cookieValue)));
     return parsed.success ? parsed.data : undefined;
   } catch (error) {
-    logger.warn('OAuth state cookie could not be opened', { reason: (error as Error).message });
+    logger.warn('OAuth state cookie could not be opened', { reason: errorReason(error) });
     return undefined;
   }
 }

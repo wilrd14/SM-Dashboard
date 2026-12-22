@@ -1,13 +1,14 @@
 import { syncAccount } from '@/modules/metrics/sync-service';
 import { getProvider } from '@/modules/providers/registry';
-import type {
-  ExternalProfile,
-  Platform,
-  SocialProvider,
-  TokenSet,
+import {
+  ProviderError,
+  type ExternalProfile,
+  type Platform,
+  type SocialProvider,
+  type TokenSet,
 } from '@/modules/providers/types';
 import { getEnv } from '@/shared/config/env';
-import { logger } from '@/shared/lib/logger';
+import { errorReason, logger } from '@/shared/lib/logger';
 
 import {
   createOAuthState,
@@ -87,7 +88,7 @@ async function exchange(
     logger.warn('OAuth code exchange failed', {
       platform: provider.platform,
       userId: payload.userId,
-      reason: (error as Error).message,
+      reason: error instanceof ProviderError ? error.message : errorReason(error),
     });
     return undefined;
   }
@@ -132,7 +133,7 @@ async function firstSync(accountId: string): Promise<void> {
   } catch (error) {
     logger.error('First sync after connecting crashed', {
       accountId,
-      reason: (error as Error).message,
+      reason: errorReason(error),
     });
   }
 }

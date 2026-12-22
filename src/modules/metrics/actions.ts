@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 
 import { requireUser } from '@/modules/auth/session';
 import { appError } from '@/shared/lib/errors';
-import { logger } from '@/shared/lib/logger';
+import { errorReason, logger } from '@/shared/lib/logger';
 import { err, type Result } from '@/shared/lib/result';
 
 import { syncAccountNowSchema } from './schemas';
@@ -30,7 +30,7 @@ export async function syncAccountNow(input: unknown): Promise<Result<{ runId: st
     logger.error('Manual sync failed', {
       userId: session.data.user.id,
       accountId: parsed.data.accountId,
-      reason: (error as Error).message,
+      reason: errorReason(error),
     });
     return err(appError('INTERNAL', 'Manual sync failed'));
   }
