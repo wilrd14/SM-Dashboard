@@ -107,6 +107,15 @@ describe('Meta provider registration and configuration', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it.each([facebookProvider, instagramProvider])(
+    'asks for the token of each Page, which Meta only sends on request ($platform)',
+    async (provider) => {
+      await exchange(provider);
+      const fields = callsTo('me/accounts')[0]?.url.searchParams.get('fields')?.split(',');
+      expect(fields).toContain('access_token');
+    },
+  );
+
   it('leaves out a Page without its token and keeps the others', async () => {
     const [first, second] = pages.data;
     reply('me/accounts', { body: { data: [{ ...first, access_token: undefined }, second] } });

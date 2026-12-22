@@ -7,9 +7,10 @@ import { accountsSchema, instagramProfileSchema } from './schemas';
 
 type Page = z.output<typeof accountsSchema>['data'][number];
 
+// `access_token` must be asked for: with `fields`, Graph API returns only what is listed.
 // Pages the user manages, each with its own token and its linked Instagram account:
 // https://developers.facebook.com/docs/instagram-api/overview#facebook-login
-const PAGE_FIELDS = 'id,name,link,instagram_business_account';
+const PAGE_FIELDS = 'id,name,link,access_token,instagram_business_account';
 // https://developers.facebook.com/docs/instagram-api/reference/ig-user
 const IG_PROFILE_FIELDS = 'id,username,name,profile_picture_url';
 
