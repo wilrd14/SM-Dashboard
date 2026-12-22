@@ -14,7 +14,8 @@ import shortToken from './__fixtures__/short-token.json';
 export const env: { current: Record<string, string> } = { current: {} };
 export const TOKENS: TokenSet = { accessToken: 'fixture-page-1', scopes: [] };
 
-type Reply = { status?: number; body: unknown };
+type Reply =
+  { status?: number; body: unknown } | ((url: URL) => { status?: number; body: unknown });
 const replies = new Map<string, Reply[]>();
 export const calls: { url: URL; init: RequestInit }[] = [];
 
@@ -49,7 +50,8 @@ export function setupFakeMeta(): void {
         .sort((a, b) => b.length - a.length)
         .find((route) => url.pathname.endsWith(route) || metric === route);
       const queue = match ? replies.get(match) : undefined;
-      const answer = queue && queue.length > 1 ? queue.shift() : queue?.[0];
+      const next = queue && queue.length > 1 ? queue.shift() : queue?.[0];
+      const answer = typeof next === 'function' ? next(url) : next;
       const body = typeof answer?.body === 'string' ? answer.body : JSON.stringify(answer?.body);
       return new Response(body, { status: answer?.status ?? 200 });
     });

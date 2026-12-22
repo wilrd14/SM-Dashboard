@@ -19,6 +19,10 @@ function pageMetrics(from = '2026-03-07', to = '2026-03-09') {
   return facebookProvider.fetchDailyMetrics(TOKENS, 'page-1', from, to);
 }
 
+function unix(day: string): string {
+  return String(Date.parse(day) / 1000);
+}
+
 function insightsParams(call = 0) {
   return Object.fromEntries(callsTo('/insights')[call]?.url.searchParams ?? []);
 }
@@ -40,8 +44,8 @@ describe('Instagram daily metrics', () => {
       metric: 'reach',
       metric_type: 'time_series',
       period: 'day',
-      since: '2026-02-22',
-      until: '2026-03-01',
+      since: unix('2026-02-22'),
+      until: unix('2026-03-01'),
     });
   });
 
@@ -67,7 +71,10 @@ describe('Page daily metrics', () => {
       { date: '2026-03-08', followers: 12, profileViews: 62 },
       { date: '2026-03-09', followers: 13, profileViews: 63 },
     ]);
-    expect(insightsParams()).toMatchObject({ since: '2026-03-07', until: '2026-03-10' });
+    expect(insightsParams()).toMatchObject({
+      since: unix('2026-03-07'),
+      until: unix('2026-03-10'),
+    });
   });
 });
 
@@ -104,4 +111,70 @@ describe('Page metrics that fail', () => {
     reply('page_views_total', answer);
     expect((await failure(pageMetrics())).kind).toBe(kind);
   });
+});
+
+describe.each([
+  { platform: 'instagram', fetchMetrics: instagramMetrics, metrics: ['reach'] },
+  {
+    platform: 'facebook',
+    fetchMetrics: pageMetrics,
+    metrics: ['page_follows', 'page_views_total'],
+  },
+])('$platform ranges', ({ fetchMetrics, metrics }) => {
+  const DAY = 86_400;
+
+  function ranges(metric: string) {
+    return callsTo('/insights')
+      .map(({ url }) => url.searchParams)
+      .filter((params) => params.get('metric') === metric)
+      .map((params) => [Number(params.get('since')), Number(params.get('until'))] as const);
+  }
+
+  // Answers the days that end on any date from `since` to `until`, so the borders come twice.
+  function replyWithDays(): void {
+    reply('/insights', ({ searchParams }) => {
+      const values = [];
+      for (
+        let t = Number(searchParams.get('since'));
+        t <= Number(searchParams.get('until'));
+        t += DAY
+      )
+        values.push({ value: t / DAY, end_time: new Date((t + 7 * 3600) * 1000).toISOString() });
+      return { body: { data: [{ name: searchParams.get('metric'), values }] } };
+    });
+  }
+
+  it('reads 90 days in ranges of at most 30, without gaps or repeated days', async () => {
+    replyWithDays();
+    const result = await fetchMetrics('2026-01-01', '2026-03-31');
+    expect(result.map(({ date }) => date)).toEqual(
+      Array.from({ length: 90 }, (_, day) =>
+        new Date(Date.UTC(2026, 0, 1 + day)).toISOString().slice(0, 10),
+      ),
+    );
+    for (const metric of metrics) {
+      const asked = ranges(metric);
+      expect(asked).toHaveLength(3);
+      expect(asked[0]?.[0]).toBe(Number(unix('2026-01-01')));
+      expect(asked.at(-1)?.[1]).toBe(Number(unix('2026-04-01')));
+      asked.forEach(([since, until], index) => {
+        expect(until - since).toBeLessThanOrEqual(30 * DAY);
+        if (index > 0) expect(since).toBe(asked[index - 1]?.[1]);
+      });
+    }
+  });
+
+  it('reads 7 days with one request per metric', async () => {
+    replyWithDays();
+    expect(await fetchMetrics('2026-03-14', '2026-03-20')).toHaveLength(7);
+    for (const metric of metrics) expect(ranges(metric)).toHaveLength(1);
+  });
+});
+
+it('drops a whole Page metric when Meta refuses one of its ranges', async () => {
+  reply('page_follows', { body: follows }, { status: 400, body: { error: { code: 100 } } });
+  reply('page_views_total', { body: views });
+  const result = await pageMetrics('2026-01-01', '2026-03-31');
+  expect(result.length).toBeGreaterThan(0);
+  expect(result.every(({ followers }) => followers === undefined)).toBe(true);
 });
