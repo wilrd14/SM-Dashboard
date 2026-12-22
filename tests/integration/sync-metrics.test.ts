@@ -30,6 +30,7 @@ vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 const { syncAccount, runScheduledSync } = await import('@/modules/metrics/sync-service');
 const { syncAccountNow } = await import('@/modules/metrics/actions');
 const cronRoute = await import('@/app/api/cron/sync-metrics/route');
+const { mockProvider } = await import('@/modules/providers/mock');
 const { ensureOwnerUser } = await import('@/modules/auth/repository');
 const { encryptSecret } = await import('@/shared/lib/crypto');
 
@@ -125,6 +126,38 @@ describe('syncAccount', () => {
         Number(snapshot?.shares) +
         Number(snapshot?.saves),
     );
+  });
+
+  it('keeps the stored values a later sync no longer brings and replaces the rest', async () => {
+    const accountId = await createAccount('partial');
+    const date = new Date().toISOString().slice(0, 10);
+    const values = { followers: 100, impressions: 50, reach: 40, engagements: 9, profileViews: 3 };
+    const fetchDaily = vi.spyOn(mockProvider, 'fetchDailyMetrics');
+    const stored = async () => {
+      const [row] = await client`
+        select followers::int, impressions::int, reach::int, engagements::int,
+          profile_views::int as "profileViews"
+        from account_metric_daily where social_account_id = ${accountId}`;
+      return row;
+    };
+    const zeros = { followers: 0, impressions: 0, reach: 0, engagements: 0, profileViews: 0 };
+    try {
+      for (const [sent, expected] of [
+        [{ date, ...values }, values],
+        [{ date }, values],
+        [
+          { date, impressions: 70 },
+          { ...values, impressions: 70 },
+        ],
+        [{ date, ...zeros }, zeros],
+      ] as const) {
+        fetchDaily.mockResolvedValueOnce([sent]);
+        expect((await syncAccount(accountId, 'manual')).ok).toBe(true);
+        expect(await stored()).toEqual(expected);
+      }
+    } finally {
+      fetchDaily.mockRestore();
+    }
   });
 
   it('leaves the run in error and notifies sync_failed on a provider failure', async () => {

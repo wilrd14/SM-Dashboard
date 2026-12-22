@@ -1,4 +1,5 @@
-import { and, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
 import { db } from '@/db/client';
 import { accountMetricDaily, externalPost, postMetricSnapshot, socialAccount } from '@/db/schema';
@@ -8,7 +9,12 @@ import { lockForOpenRun, type OpenRun, type Transaction } from './write-reposito
 
 export type PostToStore = ExternalPostData & { engagements: number | null };
 
-/** Upserts by `(account, date)`: running twice never duplicates a day. */
+// A network can stop sending a value it gave before: the stored one stays.
+function keepIfMissing(column: AnyPgColumn): SQL {
+  return sql`coalesce(excluded.${sql.identifier(column.name)}, ${column})`;
+}
+
+/** Upserts by `(account, date)`: running twice never duplicates a day nor loses a value. */
 export async function upsertDailyMetrics(
   accountId: string,
   runId: string,
@@ -35,11 +41,11 @@ export async function upsertDailyMetrics(
       .onConflictDoUpdate({
         target: [accountMetricDaily.socialAccountId, accountMetricDaily.date],
         set: {
-          followers: sql`excluded.followers`,
-          impressions: sql`excluded.impressions`,
-          reach: sql`excluded.reach`,
-          engagements: sql`excluded.engagements`,
-          profileViews: sql`excluded.profile_views`,
+          followers: keepIfMissing(accountMetricDaily.followers),
+          impressions: keepIfMissing(accountMetricDaily.impressions),
+          reach: keepIfMissing(accountMetricDaily.reach),
+          engagements: keepIfMissing(accountMetricDaily.engagements),
+          profileViews: keepIfMissing(accountMetricDaily.profileViews),
           updatedAt: new Date(),
         },
       });
