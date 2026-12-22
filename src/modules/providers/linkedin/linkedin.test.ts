@@ -76,6 +76,23 @@ describe('fetchDailyMetrics', () => {
     expect((await dailyMetrics())[0]).toMatchObject({ impressions: 4, engagements: undefined });
   });
 
+  it('keeps the other metrics when the page statistics fail for good', async () => {
+    reply('pages', { status: 403, body: errors.forbidden });
+    const days = await dailyMetrics();
+    expect(days.map((day) => day.date)).toEqual(['2026-03-15', '2026-03-16', '2026-03-20']);
+    expect(days[0]).toMatchObject({ impressions: 331, reach: 203, engagements: 10 });
+    expect(days.every((day) => day.profileViews === undefined)).toBe(true);
+    expect(days[2]).toEqual({ date: '2026-03-20', followers: 2191 });
+  });
+
+  it('keeps the other metrics when the follower total fails for good', async () => {
+    reply('networkSizes', { status: 403, body: errors.forbidden });
+    const days = await dailyMetrics();
+    expect(days.map((day) => day.date)).toEqual(['2026-03-15', '2026-03-16', '2026-03-18']);
+    expect(days[0]).toMatchObject({ impressions: 331, profileViews: 12 });
+    expect(days.every((day) => day.followers === undefined)).toBe(true);
+  });
+
   it('rejects an organization id that is not a number', async () => {
     expect(await failure(dailyMetrics('2026-03-14', '2026-03-20', '1&x=2'))).toMatchObject({
       kind: 'permanent',
@@ -205,6 +222,10 @@ describe('API errors', () => {
       ['posts', recentPosts],
       ['postStats', recentPosts],
     ] as const) {
+      // Optional data: a permanent failure leaves it out, see the tests of each function.
+      if (kind === 'permanent' && (route === 'pages' || route === 'networkSizes')) {
+        continue;
+      }
       reply(route, { status, body: errors[name], headers: { 'retry-after': '0' } });
       const error = await failure(action());
       expect(error, route).toMatchObject({ kind, status, message });

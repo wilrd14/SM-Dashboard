@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { logger } from '@/shared/lib/logger';
+
 import { providerFetch } from '../http';
 import { ProviderError } from '../types';
 
@@ -93,6 +95,19 @@ export async function apiGet<Schema extends z.ZodType>(
     throw translateApiError(error);
   }
   return parseJson(response, schema);
+}
+
+/** Awaits data the sync can go without: a permanent failure gives undefined, any other is thrown. */
+export async function optionalData<T>(request: Promise<T>): Promise<T | undefined> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ProviderError && error.kind === 'permanent') {
+      logger.warn('LinkedIn data left out', { reason: error.message });
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 export const pagingSchema = z

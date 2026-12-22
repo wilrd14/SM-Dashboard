@@ -1,7 +1,16 @@
 import type { z } from 'zod';
 
 import type { DailyAccountMetrics } from '../types';
-import { addDays, apiGet, dailyIntervals, dayStart, encoded, organizationUrn, utcDay } from './api';
+import {
+  addDays,
+  apiGet,
+  dailyIntervals,
+  dayStart,
+  encoded,
+  optionalData,
+  organizationUrn,
+  utcDay,
+} from './api';
 import { fetchFollowerCount } from './organizations';
 import { pageStatisticsSchema, shareStatisticsSchema } from './schemas';
 
@@ -98,8 +107,8 @@ export async function fetchDailyMetrics(
   const urn = organizationUrn(externalId);
   const rows = new Map<string, DailyAccountMetrics>();
   await addShareStatistics(rows, accessToken, urn, from, to);
-  await addPageStatistics(rows, accessToken, urn, from, to);
-  const followers = await fetchFollowerCount(accessToken, externalId);
+  await optionalData(addPageStatistics(rows, accessToken, urn, from, to));
+  const followers = await optionalData(fetchFollowerCount(accessToken, externalId));
   if (followers !== undefined) {
     row(rows, to).followers = followers;
   }
