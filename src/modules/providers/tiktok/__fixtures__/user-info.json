@@ -1,0 +1,17 @@
+{
+  "data": {
+    "user": {
+      "open_id": "fixture-open-id-0001",
+      "display_name": "Canal de prueba",
+      "username": "canal_de_prueba",
+      "avatar_url": "https://example.com/avatar.jpg",
+      "profile_web_link": "https://www.tiktok.com/@canal_de_prueba",
+      "profile_deep_link": "https://vm.tiktok.com/fixture/"
+    }
+  },
+  "error": {
+    "code": "ok",
+    "message": "",
+    "log_id": "20260320000000FIXTURE1"
+  }
+}

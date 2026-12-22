@@ -1,0 +1,23 @@
+{
+  "data": {
+    "videos": [
+      {
+        "id": "7000000000000000003",
+        "create_time": 1770000000,
+        "share_url": "https://www.tiktok.com/@canal_de_prueba/video/7000000000000000003",
+        "video_description": "Vídeo antiguo fuera del rango",
+        "like_count": 90,
+        "comment_count": 4,
+        "share_count": 2,
+        "view_count": 1100
+      }
+    ],
+    "cursor": 1770000000000,
+    "has_more": false
+  },
+  "error": {
+    "code": "ok",
+    "message": "",
+    "log_id": "20260320000000FIXTURE4"
+  }
+}
