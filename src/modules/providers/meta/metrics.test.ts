@@ -106,6 +106,7 @@ describe('Page metrics that fail', () => {
     ['auth', { status: 400, body: { error: { code: 190 } } }],
     ['rate_limited', { status: 400, body: { error: { code: 4 } } }],
     ['temporary', { body: '<html>' }],
+    ['temporary', { status: 400, body: { error: { code: 2 } } }],
   ])('passes on a failure of kind %s in only one metric', async (kind, answer) => {
     reply('page_follows', { body: follows });
     reply('page_views_total', answer);

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { providerFetch } from '../http';
-import { ProviderError } from '../types';
+import { ProviderError, type ProviderErrorKind } from '../types';
 import type { pagingSchema } from './schemas';
 
 export const GRAPH_VERSION = 'v27.0';
@@ -26,25 +26,39 @@ export async function parseJson<Schema extends z.ZodType>(response: Response, sc
   return parsed.data;
 }
 
-function translateError(error: unknown): unknown {
-  if (!(error instanceof ProviderError)) return error;
-  const { message, status, retryAfterSeconds } = error;
-  if (/\bcode:190\b/.test(message))
-    return new ProviderError('auth', 'Meta access token is invalid', { status });
-  if (/\bcode:(4|17|32|613|80001|80002)\b/.test(message)) {
-    return new ProviderError('rate_limited', 'Meta rate limit reached', {
+// Codes: https://developers.facebook.com/docs/graph-api/guides/error-handling/
+// Limits: https://developers.facebook.com/docs/graph-api/overview/rate-limiting/
+const KIND_BY_CODE = new Map<number, ProviderErrorKind>([
+  [102, 'auth'],
+  [190, 'auth'],
+  [4, 'rate_limited'],
+  [17, 'rate_limited'],
+  [32, 'rate_limited'],
+  [341, 'rate_limited'],
+  [613, 'rate_limited'],
+  [80001, 'rate_limited'],
+  [80002, 'rate_limited'],
+  [1, 'temporary'],
+  [2, 'temporary'],
+  [368, 'temporary'],
+]);
+
+/** `providerFetch` with the kind of failure that the Meta code tells, whatever the HTTP status. */
+export async function metaFetch(url: URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await providerFetch(url, init);
+  } catch (error) {
+    if (!(error instanceof ProviderError)) throw error;
+    const { message, status, retryAfterSeconds } = error;
+    const code = Number(/\bcode:(\d+)/.exec(message)?.[1]);
+    // Any other 401 or 403 is a permission or the app itself: a new token does not fix it.
+    const fallback = error.kind === 'auth' ? 'permanent' : error.kind;
+    // Without `cause`: a network error can carry the URL, which has the secret when asking for tokens.
+    throw new ProviderError(KIND_BY_CODE.get(code) ?? fallback, message, {
       status,
       retryAfterSeconds,
     });
   }
-  return new ProviderError(
-    error.kind === 'auth' ? 'permanent' : error.kind,
-    'Meta request failed',
-    {
-      status,
-      retryAfterSeconds,
-    },
-  );
 }
 
 export async function apiGet<Schema extends z.ZodType>(
@@ -55,12 +69,7 @@ export async function apiGet<Schema extends z.ZodType>(
 ): Promise<z.output<Schema>> {
   const url = new URL(`${GRAPH_URL}/${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  let response: Response;
-  try {
-    response = await providerFetch(url, { headers: { authorization: `Bearer ${accessToken}` } });
-  } catch (error) {
-    throw translateError(error);
-  }
+  const response = await metaFetch(url, { headers: { authorization: `Bearer ${accessToken}` } });
   return parseJson(response, schema);
 }
 

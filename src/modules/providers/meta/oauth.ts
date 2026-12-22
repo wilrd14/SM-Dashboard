@@ -2,9 +2,8 @@ import { z } from 'zod';
 
 import { getEnv } from '@/shared/config/env';
 
-import { providerFetch } from '../http';
 import { ProviderError, type SocialProvider, type TokenSet } from '../types';
-import { GRAPH_VERSION, pagedGet, parseJson } from './api';
+import { GRAPH_VERSION, metaFetch, pagedGet, parseJson } from './api';
 import { accountsSchema, tokenSchema } from './schemas';
 
 // Login dialog and code exchange: https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/
@@ -60,24 +59,7 @@ async function requestToken(params: Record<string, string>): Promise<z.output<ty
   })) {
     url.searchParams.set(key, value);
   }
-  let response: Response;
-  try {
-    response = await providerFetch(url, { method: 'GET' });
-  } catch (error) {
-    if (error instanceof ProviderError) {
-      const kind = /\bcode:190\b/.test(error.message)
-        ? 'auth'
-        : error.kind === 'auth'
-          ? 'permanent'
-          : error.kind;
-      throw new ProviderError(kind, 'Meta token request failed', {
-        status: error.status,
-        retryAfterSeconds: error.retryAfterSeconds,
-      });
-    }
-    throw error;
-  }
-  return parseJson(response, tokenSchema);
+  return parseJson(await metaFetch(url), tokenSchema);
 }
 
 // Long-lived user tokens last 60 days and can be refreshed: https://developers.facebook.com/documentation/instagram-platform/overview#authentication-and-authorization
