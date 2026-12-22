@@ -105,7 +105,11 @@ describe('providerFetch', () => {
     });
 
     await expect(
-      providerFetch('https://example.com', {}, { fetchImpl, timeoutMs: 5, sleep: async () => undefined }),
+      providerFetch(
+        'https://example.com',
+        {},
+        { fetchImpl, timeoutMs: 5, sleep: async () => undefined },
+      ),
     ).rejects.toBeInstanceOf(ProviderError);
 
     try {
