@@ -125,6 +125,17 @@ describe('syncAccount', () => {
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 
+  it('still closes the run when the owner cannot be notified', async () => {
+    repo.upsertDailyMetrics.mockRejectedValueOnce(new Error('deadlock'));
+    notifications.notify.mockRejectedValueOnce(new Error('insert failed'));
+    await expect(syncAccount(ACCOUNT_ID, 'cron', NOW)).rejects.toThrow('insert failed');
+    expect(repo.finishSyncRun).toHaveBeenCalledWith('run-1', {
+      status: 'error',
+      errorCode: 'INTERNAL',
+      errorMessage: 'Error',
+    });
+  });
+
   it('maps an unexpected error to INTERNAL', async () => {
     repo.upsertDailyMetrics.mockRejectedValueOnce(new Error('deadlock'));
     const result = await syncAccount(ACCOUNT_ID, 'cron', NOW);

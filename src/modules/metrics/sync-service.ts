@@ -151,12 +151,6 @@ export async function syncAccount(
     return ok({ runId });
   } catch (error) {
     const failure = failureOf(error);
-    await finishSyncRun(runId, {
-      status: 'error',
-      errorCode: failure.code,
-      errorMessage: failure.message,
-    });
-    await reportFailure(target, failure);
     logger.error('Sync run finished', {
       ...fields,
       durationMs: Date.now() - startedAt,
@@ -164,6 +158,16 @@ export async function syncAccount(
       errorCode: failure.code,
       reason: failure.message,
     });
+    // Each step must happen even if the other one fails.
+    try {
+      await reportFailure(target, failure);
+    } finally {
+      await finishSyncRun(runId, {
+        status: 'error',
+        errorCode: failure.code,
+        errorMessage: failure.message,
+      });
+    }
     return err(appError(failure.code, 'Sync failed'));
   }
 }

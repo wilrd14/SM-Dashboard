@@ -179,9 +179,7 @@ describe('a sync_run that cannot be closed', () => {
       expect(await syncRuns(accountId)).toMatchObject([{ status: 'running' }]);
     });
 
-    // DEFECT (medium, RF-13): the failure is reported only after closing the run, so the owner
-    // never learns that the account needs to be reconnected.
-    it.fails('still moves the account to needs_reauth', async () => {
+    it('still moves the account to needs_reauth', async () => {
       const [account] = await client`select status from social_account where id = ${accountId}`;
       expect(account?.status).toBe('needs_reauth');
     });
