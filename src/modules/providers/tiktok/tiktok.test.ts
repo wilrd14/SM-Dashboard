@@ -133,6 +133,19 @@ describe('API errors', () => {
   });
 
   it.each([
+    [403, 'an HTML page', '<html>fixture-access</html>', 'permanent'],
+    [403, 'an unlisted code', errors.unknownBodyError, 'permanent'],
+    [401, 'an HTML page', '<html>fixture-access</html>', 'auth'],
+  ] as const)('maps HTTP %i with %s to its kind', async (status, _name, body, kind) => {
+    reply('user/info', { status, body });
+    expect(await failure(dailyMetrics())).toMatchObject({
+      kind,
+      status,
+      message: `HTTP ${status}`,
+    });
+  });
+
+  it.each([
     ['not JSON', '<html>fixture-access</html>', 'temporary'],
     ['missing data object', { error: { code: 'ok', message: '' } }, 'permanent'],
   ])('rejects a response with %s without quoting it', async (_name, body, kind) => {

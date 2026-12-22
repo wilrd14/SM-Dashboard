@@ -74,18 +74,18 @@ function translateDisplayError(error: unknown): unknown {
     return error;
   }
   const code = extractKnownCode(error.message);
-  if (!code) {
-    return error;
-  }
   const isKnown =
-    AUTH_CODES.has(code) ||
-    RATE_LIMIT_CODES.has(code) ||
-    TEMPORARY_CODES.has(code) ||
-    PERMANENT_CODES.has(code);
-  if (!isKnown) {
+    code !== undefined &&
+    (AUTH_CODES.has(code) ||
+      RATE_LIMIT_CODES.has(code) ||
+      TEMPORARY_CODES.has(code) ||
+      PERMANENT_CODES.has(code));
+  if (!isKnown && error.status !== 403) {
     return error;
   }
-  return new ProviderError(kindForDisplayCode(code), error.message, {
+  // A 403 without a TikTok code comes from a proxy or firewall: reconnecting does not fix it.
+  const kind = isKnown ? kindForDisplayCode(code) : 'permanent';
+  return new ProviderError(kind, error.message, {
     status: error.status,
     retryAfterSeconds: error.retryAfterSeconds,
   });
