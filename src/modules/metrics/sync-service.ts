@@ -9,6 +9,7 @@ import { err, ok, type Result } from '@/shared/lib/result';
 
 import {
   claimManualSync,
+  closeStaleSyncRuns,
   findSyncTarget,
   finishSyncRun,
   listAccountsDueForSync,
@@ -176,15 +177,17 @@ export type ScheduledSyncSummary = { processed: number; succeeded: number; faile
 
 /**
  * Cron entry point: syncs up to 25 active accounts not synced in the last 6 hours. Each
- * account runs on its own, so one failure never stops the others.
+ * account runs on its own, so one failure never stops the others. Also closes the runs that an
+ * earlier process left open.
  */
 export async function runScheduledSync(now: Date = new Date()): Promise<ScheduledSyncSummary> {
   const startedAt = Date.now();
+  const staleRuns = await closeStaleSyncRuns();
   const accountIds = await listAccountsDueForSync(
     new Date(now.getTime() - CRON_INTERVAL_MS),
     CRON_BATCH_SIZE,
   );
-  logger.info('Scheduled sync started', { accounts: accountIds.length });
+  logger.info('Scheduled sync started', { accounts: accountIds.length, staleRuns });
   const summary: ScheduledSyncSummary = { processed: 0, succeeded: 0, failed: 0 };
   for (const accountId of accountIds) {
     summary.processed += 1;

@@ -10,6 +10,10 @@ import {
 } from '@/db/schema';
 import type { DailyAccountMetrics, ExternalPostData, Platform } from '@/modules/providers/types';
 
+// A run still open after 10 minutes was cut off (SYSTEM-ARCHITECTURE.md §15). Uses the database
+// clock, which also sets `started_at`.
+const STALE_BEFORE = sql`now() - interval '10 minutes'`;
+
 export type SyncTrigger = 'cron' | 'manual' | 'connect';
 
 /** What a sync needs to know about an account. Token columns are read by `accounts` only. */
@@ -109,6 +113,23 @@ export async function finishSyncRun(
       updatedAt: now,
     })
     .where(eq(syncRun.id, runId));
+}
+
+/** Closes as `error` the runs of any account that were left open. Returns how many there were. */
+export async function closeStaleSyncRuns(): Promise<number> {
+  const now = new Date();
+  const closed = await db
+    .update(syncRun)
+    .set({
+      status: 'error',
+      errorCode: 'INTERNAL',
+      errorMessage: 'Run not closed after 10 minutes',
+      finishedAt: now,
+      updatedAt: now,
+    })
+    .where(and(eq(syncRun.status, 'running'), lt(syncRun.startedAt, STALE_BEFORE)))
+    .returning({ id: syncRun.id });
+  return closed.length;
 }
 
 /** Upserts by `(account, date)`: running twice never duplicates a day. */

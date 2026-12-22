@@ -159,11 +159,18 @@ describe('a sync_run that cannot be closed', () => {
       expect(await syncRuns(accountId)).toHaveLength(1);
     });
 
-    // DEFECT (medium, architecture §15): a run in `running` for over 10 minutes must be marked
-    // `error`, but no code does it, so it stays open forever.
-    it.fails('is closed as error by the next cron', async () => {
+    it('is closed as error by the next cron', async () => {
       expect(await syncRuns(accountId)).toMatchObject([{ status: 'error' }]);
     });
+  });
+
+  it('is left alone while it has been open for less than 10 minutes', async () => {
+    const accountId = accountIds[0] ?? '';
+    await client`insert into sync_run (social_account_id, trigger, started_at)
+      values (${accountId}, 'cron', now() - interval '9 minutes')`;
+    await client`update social_account set last_synced_at = now() where id = ${accountId}`;
+    await runScheduledSync();
+    expect(await syncRuns(accountId)).toMatchObject([{ status: 'running' }]);
   });
 
   describe('after an auth error', () => {

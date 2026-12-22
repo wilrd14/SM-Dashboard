@@ -7,6 +7,7 @@ import type * as WriteRepository from './write-repository';
 
 const repo = vi.hoisted(() => ({
   claimManualSync: vi.fn<typeof WriteRepository.claimManualSync>(),
+  closeStaleSyncRuns: vi.fn<typeof WriteRepository.closeStaleSyncRuns>(),
   findSyncTarget: vi.fn<typeof WriteRepository.findSyncTarget>(),
   finishSyncRun: vi.fn<typeof WriteRepository.finishSyncRun>(),
   listAccountsDueForSync: vi.fn<typeof WriteRepository.listAccountsDueForSync>(),
