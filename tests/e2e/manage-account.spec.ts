@@ -54,10 +54,17 @@ test('"Sincronizar ahora" syncs the account and then waits 5 minutes', async ({ 
   await expect(card).toContainText('Sin sincronizar');
 
   const syncNow = card.getByRole('button', { name: 'Sincronizar ahora' });
+  let syncRequests = 0;
+  page.on('request', (request) => {
+    if (request.headers()['next-action']) syncRequests += 1;
+  });
+  // A click before React hydrates the page does nothing: repeat it only until a sync is requested.
   await expect(async () => {
-    if (await syncNow.isEnabled()) await syncNow.click({ timeout: 2_000 });
-    await expect(card).toContainText('Sincronizada hace', { timeout: 5_000 });
+    if (syncRequests === 0) await syncNow.click({ timeout: 2_000 });
+    await expect.poll(() => syncRequests, { timeout: 2_000 }).toBeGreaterThan(0);
   }).toPass();
+  await expect(card).toContainText('Sincronizada hace');
+  expect(syncRequests).toBe(1);
   await expect(syncNow).toBeDisabled();
   await expect(card).toContainText('Disponible en 5 min');
 });
