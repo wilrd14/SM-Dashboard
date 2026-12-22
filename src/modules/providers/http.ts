@@ -75,6 +75,19 @@ const KNOWN_CODES = [
   // Google ErrorInfo, https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto
   'RATE_LIMIT_EXCEEDED|SERVICE_DISABLED|ACCESS_TOKEN_SCOPE_INSUFFICIENT',
   'CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED',
+  // LinkedIn OAuth, https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
+  'invalid_redirect_uri|user_cancelled_login|user_cancelled_authorize',
+  // LinkedIn OAuth, https://learn.microsoft.com/en-us/linkedin/shared/authentication/client-credentials-flow
+  'invalid_client_id|access_denied',
+  // LinkedIn, https://learn.microsoft.com/en-us/linkedin/marketing/error-responses
+  'VERSION_MISSING|NONEXISTENT_VERSION|NO_PERMISSION_ON_ENTITY|NOT_FOUND|TIMEOUT|CONFLICT',
+  'INTERNAL_ERROR|UNDER_MAINTENANCE',
+  // LinkedIn Posts API, https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api
+  'INVALID_URN_TYPE|INVALID_URN_ID|MISSING_FIELD|INVALID_VALUE_FOR_FIELD|FIELD_LENGTH_TOO_LONG',
+  'INVALID_VALUE_BLANK_FIELD|EMPTY_ACCESS_TOKEN|ACCESS_DENIED|UNPROCESSABLE_ENTITY',
+  'TOO_MANY_REQUESTS|INTERNAL_SERVER_ERROR|SERVICE_UNAVAILABLE',
+  // LinkedIn Video Analytics, https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/video-analytics-api
+  'INVALID_REQUEST|UNAUTHORIZED|FORBIDDEN',
 ].join('|');
 const ERROR_CODES = new RegExp(
   `"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\\s*:\\s*(?:"(?:${KNOWN_CODES})"|\\d{1,9}\\b)`,
