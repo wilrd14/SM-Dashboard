@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react';
 
 import { updatePreferencesAction } from '@/modules/settings/actions';
 import { es } from '@/shared/lib/i18n/es';
-import { THEME_COOKIE, type ThemePreference } from '@/shared/ui/theme';
+import type { ThemePreference } from '@/shared/ui/theme';
 import { toast } from '@/shared/ui/toast';
 
 const OPTIONS = [
@@ -13,8 +13,6 @@ const OPTIONS = [
   { value: 'dark', icon: Moon },
   { value: 'system', icon: Monitor },
 ] as const;
-
-const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 /** Same rule as THEME_INIT_SCRIPT: system follows the OS. */
 export function prefersDarkClass(theme: ThemePreference, osDark: boolean): boolean {
@@ -42,8 +40,6 @@ export function ThemePicker({ value }: { value: ThemePreference }) {
         toast.error(es.pages.settings.saveError);
         return;
       }
-      // The action's cookie has no expiry; keep the choice across browser restarts and sign-ins.
-      document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
       toast.success(es.pages.settings.saved);
     });
   }
