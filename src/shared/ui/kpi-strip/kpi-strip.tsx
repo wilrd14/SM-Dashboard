@@ -70,7 +70,7 @@ function CellBody({ cell, comparison }: { cell: KpiCell; comparison: string }) {
 
 export function KpiStrip({ cells, selected, onSelect, comparison }: KpiStripProps) {
   return (
-    <div className={STRIP}>
+    <div className={cn(STRIP, 'animate-rise-in')}>
       {cells.map((cell) => {
         const isSelected = cell.selectable && cell.id === selected;
         return (
@@ -98,9 +98,12 @@ export function KpiStrip({ cells, selected, onSelect, comparison }: KpiStripProp
                 data-kpi={cell.id}
                 aria-pressed={isSelected}
                 onClick={() => onSelect(cell.id)}
-                className="w-full rounded-control text-left after:absolute after:inset-0 after:content-['']"
+                className="group w-full rounded-control text-left after:absolute after:inset-0 after:content-['']"
               >
-                <CellBody cell={cell} comparison={comparison} />
+                {/* Scaling the button itself would shrink its `after:` hit area mid-press. */}
+                <span className="block transition-[scale] motion-safe:group-active:scale-97">
+                  <CellBody cell={cell} comparison={comparison} />
+                </span>
               </button>
             ) : (
               <div data-kpi={cell.id}>

@@ -41,7 +41,7 @@ export function DialogContent({
       >
         {children}
         <DialogPrimitive.Close
-          className="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-control text-text-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:size-8"
+          className="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-control text-text-muted transition-[scale] motion-safe:active:scale-97 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:size-8"
           aria-label={es.actions.close}
         >
           <X aria-hidden className="size-4" strokeWidth={1.5} />
