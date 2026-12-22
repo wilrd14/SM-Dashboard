@@ -120,6 +120,35 @@ describe('providerFetch', () => {
     });
   });
 
+  it('keeps the error codes TikTok returns while dropping messages', async () => {
+    const body = JSON.stringify({
+      error: {
+        code: 'access_token_invalid',
+        message: 'Token act.secret123 is invalid',
+        log_id: '20261222000000ABC',
+      },
+    });
+    const fetchImpl = vi.fn(async () => jsonResponse(401, body));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      kind: 'auth',
+      message: 'HTTP 401 code:access_token_invalid',
+    });
+  });
+
+  it('keeps TikTok OAuth and Display API limit/server codes', async () => {
+    const body = JSON.stringify([
+      { code: 'scope_not_authorized' },
+      { code: 'rate_limit_exceeded' },
+      { error: 'temporarily_unavailable' },
+      { code: 'secret_free_word' },
+    ]);
+    const fetchImpl = vi.fn(async () => jsonResponse(400, body));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      message:
+        'HTTP 400 code:scope_not_authorized code:rate_limit_exceeded error:temporarily_unavailable',
+    });
+  });
+
   it('maps a timeout to kind temporary', async () => {
     const fetchImpl = vi.fn((_input: string | URL | Request, init?: RequestInit) => {
       return new Promise<Response>((_resolve, reject) => {

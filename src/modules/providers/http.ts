@@ -75,6 +75,11 @@ const KNOWN_CODES = [
   // Google ErrorInfo, https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto
   'RATE_LIMIT_EXCEEDED|SERVICE_DISABLED|ACCESS_TOKEN_SCOPE_INSUFFICIENT',
   'CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED',
+  // TikTok OAuth, https://developers.tiktok.com/doc/oauth-user-access-token-management/
+  'access_denied|server_error|temporarily_unavailable',
+  // TikTok Display API v2, https://developers.tiktok.com/doc/tiktok-api-v2-error-handling/
+  'access_token_invalid|scope_not_authorized|scope_permission_missed|rate_limit_exceeded',
+  'invalid_params|invalid_param|internal_error',
 ].join('|');
 const ERROR_CODES = new RegExp(
   `"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\\s*:\\s*(?:"(?:${KNOWN_CODES})"|\\d{1,9}\\b)`,
