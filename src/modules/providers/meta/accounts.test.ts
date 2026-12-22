@@ -75,6 +75,18 @@ describe('connecting several Instagram accounts', () => {
   });
 });
 
+it.each(['', 'not a url'])(
+  'connects a Page and an Instagram account with the URL "%s"',
+  async (url) => {
+    reply('me/accounts', { body: { data: [page(1, { link: url })] } });
+    reply('/ig-1', { body: { id: 'ig-1', username: 'one', profile_picture_url: url } });
+    const [facebook] = await connect(facebookProvider);
+    expect(facebook?.profile.profileUrl).toBe('https://www.facebook.com/page-1');
+    const [instagram] = await connect(instagramProvider);
+    expect(instagram?.profile).toMatchObject({ externalId: 'ig-1', avatarUrl: undefined });
+  },
+);
+
 describe('granted permissions', () => {
   function replyWithout(names: string[], status: string): void {
     const data = permissions.data.map((entry) =>

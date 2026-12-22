@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { facebookProvider, instagramProvider } from '.';
+import insights from './__fixtures__/insights.json';
 import follows from './__fixtures__/page-follows.json';
 import views from './__fixtures__/page-views-total.json';
 import { callsTo, failure, reply, setupFakeMeta, TOKENS } from './test-helpers';
@@ -33,6 +34,17 @@ describe('Instagram daily metrics', () => {
   it('dates each value on the day that ended, from the first to the last day asked for', async () => {
     expect(await instagramMetrics()).toEqual([
       { date: '2026-03-18', reach: 41 },
+      { date: '2026-03-19', reach: 42 },
+      { date: '2026-03-20', reach: 43, followers: 123 },
+    ]);
+  });
+
+  it('drops only the days without a number', async () => {
+    const [, , ...rest] = insights.data[0]?.values ?? [];
+    const end_time = '2026-03-19T07:00:00+0000';
+    const values = [{ value: null, end_time }, { end_time }, null, ...rest];
+    reply('/insights', { body: { data: [{ name: 'reach', values }] } });
+    expect(await instagramMetrics()).toEqual([
       { date: '2026-03-19', reach: 42 },
       { date: '2026-03-20', reach: 43, followers: 123 },
     ]);

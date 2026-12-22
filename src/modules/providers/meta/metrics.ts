@@ -46,7 +46,7 @@ function metricRows(data: Metrics): Map<string, Record<string, number>> {
   const rows = new Map<string, Record<string, number>>();
   for (const metric of data) {
     for (const point of metric.values) {
-      if (!point.end_time || typeof point.value !== 'number') continue;
+      if (!point?.end_time) continue;
       const date = new Date(point.end_time.getTime() - DAY_MS).toISOString().slice(0, 10);
       rows.set(date, { ...rows.get(date), [metric.name]: point.value });
     }

@@ -113,6 +113,37 @@ describe.each(NETWORKS)('$platform posts', ({ list, post, insights, views, fetch
     expect(callsTo(list).map(({ url }) => url.searchParams.get('after'))).toEqual([null, 'a']);
   });
 
+  it('drops only the posts without a required field, and warns how many', async () => {
+    const data = [
+      { ...post, id: 'post-0', permalink: undefined, permalink_url: undefined },
+      { ...post, id: 'post-1' },
+      { ...post, id: 'post-2', timestamp: null, created_time: null },
+      null,
+    ];
+    reply(list, { body: { data } });
+    expect((await fetchPosts()).map(({ externalId }) => externalId)).toEqual(['post-1']);
+    expect(vi.mocked(logger.warn).mock.calls).toEqual([
+      ['Meta posts without the required data skipped', { count: 3 }],
+    ]);
+  });
+
+  it('keeps a post whose pictures are not a URL', async () => {
+    const pictures = { media_url: '', thumbnail_url: 'none', full_picture: '' };
+    reply(list, { body: { data: [{ ...post, ...pictures }] } });
+    const [result] = await fetchPosts();
+    expect(result?.externalId).toBe(post?.id);
+    expect(result?.thumbnailUrl).toBeUndefined();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('still fails when the answer is not a list', async () => {
+    reply(list, { body: { data: 'private text' } });
+    expect(await failure(fetchPosts())).toMatchObject({
+      kind: 'permanent',
+      message: 'Unexpected response from Meta',
+    });
+  });
+
   it('leaves out the posts from before the range', async () => {
     const old = { timestamp: '2026-03-17T23:59:59+0000', created_time: '2026-03-17T23:59:59+0000' };
     reply(list, { body: { data: [{ ...post, ...old }] } });
