@@ -76,7 +76,7 @@ describe('OAuth', () => {
       client_id: 'fixture-client',
       redirect_uri: REDIRECT_URI,
       state: 'fixture-state',
-      scope: 'r_organization_admin r_organization_social',
+      scope: 'rw_organization_admin r_organization_social',
     });
   });
 
@@ -150,7 +150,7 @@ describe('OAuth', () => {
       accessToken: 'fixture-access',
       refreshToken: undefined,
       expiresAt: undefined,
-      scopes: ['r_organization_admin', 'r_organization_social'],
+      scopes: ['rw_organization_admin', 'r_organization_social'],
     });
   });
 
@@ -158,7 +158,7 @@ describe('OAuth', () => {
     reply('token', { body: { ...token, scope: 'r_organization_social' } });
     expect(await failure(exchange())).toMatchObject({
       kind: 'auth',
-      message: 'LinkedIn permissions not granted: r_organization_admin',
+      message: 'LinkedIn permissions not granted: rw_organization_admin',
     });
   });
 
@@ -219,9 +219,9 @@ describe('refreshTokens', () => {
 
   it('keeps the scopes LinkedIn returns when refreshing', async () => {
     reply('token', {
-      body: { access_token: 'new-access', expires_in: 3600, scope: 'r_organization_admin' },
+      body: { access_token: 'new-access', expires_in: 3600, scope: 'rw_organization_admin' },
     });
-    expect((await linkedinProvider.refreshTokens(TOKENS)).scopes).toEqual(['r_organization_admin']);
+    expect((await linkedinProvider.refreshTokens(TOKENS)).scopes).toEqual(['rw_organization_admin']);
   });
 
   it('maps an expired or revoked refresh token to auth', async () => {

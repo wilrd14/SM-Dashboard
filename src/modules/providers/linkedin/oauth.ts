@@ -12,12 +12,13 @@ import { tokenSchema } from './schemas';
 const AUTHORIZATION_URL = 'https://www.linkedin.com/oauth/v2/authorization';
 const TOKEN_URL = 'https://www.linkedin.com/oauth/v2/accessToken';
 
-// Read-only. r_organization_admin reads pages and follower, visitor and content analytics;
+// The API offers no read-only scope for pages and analytics, so rw_organization_admin is requested,
+// but this adapter only reads;
 // r_organization_social reads the organization's posts.
 // https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/organization-access-control-by-role
 // https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api
 // https://learn.microsoft.com/en-us/linkedin/marketing/increasing-access
-export const SCOPES = ['r_organization_admin', 'r_organization_social'];
+export const SCOPES = ['rw_organization_admin', 'r_organization_social'];
 
 function credentials(): { client_id: string; client_secret: string } {
   const { LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET } = getEnv();
