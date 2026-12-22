@@ -2,10 +2,9 @@ import { syncAccount } from '@/modules/metrics/sync-service';
 import { getProvider } from '@/modules/providers/registry';
 import {
   ProviderError,
-  type ExternalProfile,
+  type AuthorizedAccount,
   type Platform,
   type SocialProvider,
-  type TokenSet,
 } from '@/modules/providers/types';
 import { getEnv } from '@/shared/config/env';
 import { errorReason, logger } from '@/shared/lib/logger';
@@ -17,7 +16,7 @@ import {
   type OAuthStatePayload,
 } from './oauth-state';
 import { findAccountForUser, reconnectAccount, upsertConnectedAccount } from './repository';
-import { callbackQuerySchema, exchangeResultSchema, platformSchema } from './schemas';
+import { authorizedAccountSchema, callbackQuerySchema, platformSchema } from './schemas';
 import { encryptTokens } from './service';
 import type { ConnectOutcome } from './types';
 
@@ -67,80 +66,100 @@ export async function startConnect(input: {
   return { ok: true, data: { authorizationUrl, cookieValue: sealOAuthState(payload) } };
 }
 
+/** Accounts the user authorized, without the invalid ones. Empty when the exchange fails. */
 async function exchange(
   provider: SocialProvider,
   code: string,
   payload: OAuthStatePayload,
-): Promise<{ tokens: TokenSet; profile: ExternalProfile } | undefined> {
+): Promise<AuthorizedAccount[]> {
   try {
-    const result = await provider.exchangeCode({
+    const authorized = await provider.exchangeCode({
       code,
       codeVerifier: payload.codeVerifier,
       redirectUri: redirectUriFor(provider.platform),
     });
-    const parsed = exchangeResultSchema.safeParse(result);
-    if (!parsed.success) {
-      logger.warn('OAuth exchange returned an invalid profile', { platform: provider.platform });
-      return undefined;
-    }
-    return parsed.data;
+    return authorized.flatMap((account) => {
+      const parsed = authorizedAccountSchema.safeParse(account);
+      if (!parsed.success) {
+        logger.warn('OAuth exchange returned an invalid account', { platform: provider.platform });
+        return [];
+      }
+      return [parsed.data];
+    });
   } catch (error) {
     logger.warn('OAuth code exchange failed', {
       platform: provider.platform,
       userId: payload.userId,
       reason: error instanceof ProviderError ? error.message : errorReason(error),
     });
-    return undefined;
+    return [];
   }
 }
 
-async function saveAccount(
-  provider: SocialProvider,
-  payload: OAuthStatePayload,
-  result: { tokens: TokenSet; profile: ExternalProfile },
-): Promise<ConnectOutcome<{ accountId: string }>> {
-  const tokens = encryptTokens(result.tokens);
-  if (!payload.accountId) {
-    const accountId = await upsertConnectedAccount({
-      userId: payload.userId,
-      platform: provider.platform,
-      profile: result.profile,
-      tokens,
-    });
-    return { ok: true, data: { accountId } };
+/** Saves every authorized account. One that fails is logged and does not stop the others. */
+async function saveAccounts(
+  platform: Platform,
+  userId: string,
+  authorized: AuthorizedAccount[],
+): Promise<string[]> {
+  const accountIds: string[] = [];
+  for (const { profile, tokens } of authorized) {
+    try {
+      accountIds.push(
+        await upsertConnectedAccount({ userId, platform, profile, tokens: encryptTokens(tokens) }),
+      );
+    } catch (error) {
+      logger.error('Authorized account not saved', {
+        platform,
+        userId,
+        reason: errorReason(error),
+      });
+    }
   }
-  const account = await findAccountForUser(payload.userId, payload.accountId);
-  if (!account || account.platform !== provider.platform) {
+  return accountIds;
+}
+
+/** Updates only the account being reconnected, even if the user authorized more. */
+async function saveReconnected(
+  platform: Platform,
+  userId: string,
+  accountId: string,
+  authorized: AuthorizedAccount[],
+): Promise<ConnectOutcome<string[]>> {
+  const account = await findAccountForUser(userId, accountId);
+  if (!account || account.platform !== platform) {
     return { ok: false, error: 'not_found' };
   }
   // Reconnecting must land on the same external account, never swap it for another one.
-  if (account.externalId !== result.profile.externalId) {
+  const match = authorized.find(({ profile }) => profile.externalId === account.externalId);
+  if (!match) {
     return { ok: false, error: 'account_mismatch' };
   }
-  await reconnectAccount({
-    userId: payload.userId,
-    accountId: account.id,
-    profile: result.profile,
-    tokens,
-  });
-  return { ok: true, data: { accountId: account.id } };
+  const { profile, tokens } = match;
+  await reconnectAccount({ userId, accountId, profile, tokens: encryptTokens(tokens) });
+  return { ok: true, data: [accountId] };
 }
 
-// A failed first sync is already recorded in its sync_run; the account stays connected.
-async function firstSync(accountId: string): Promise<void> {
-  try {
-    await syncAccount(accountId, 'connect');
-  } catch (error) {
-    logger.error('First sync after connecting crashed', {
-      accountId,
-      reason: errorReason(error),
-    });
+// A failed first sync is already recorded in its sync_run; the account stays connected. All are
+// saved before the first one starts: if the request is cut off, the cron syncs the rest.
+async function firstSyncs(userId: string, accountIds: string[]): Promise<void> {
+  for (const accountId of accountIds) {
+    logger.info('Social account connected', { userId, accountId });
+    try {
+      await syncAccount(accountId, 'connect');
+    } catch (error) {
+      logger.error('First sync after connecting crashed', {
+        accountId,
+        reason: errorReason(error),
+      });
+    }
   }
 }
 
 /**
  * Finishes the OAuth flow: checks `state` against the cookie, exchanges the code and creates
- * or updates the account with encrypted tokens. Nothing is written when any check fails.
+ * or updates every authorized account with its own encrypted tokens, or only the one being
+ * reconnected. Nothing is written when any check fails. Answers with the first account saved.
  */
 export async function completeConnect(input: {
   userId: string;
@@ -165,19 +184,23 @@ export async function completeConnect(input: {
   if (query.data.error || !query.data.code) {
     return { ok: false, error: 'oauth_denied' };
   }
-  const result = await exchange(provider, query.data.code, payload);
-  if (!result) {
+  const authorized = await exchange(provider, query.data.code, payload);
+  if (authorized.length === 0) {
     return { ok: false, error: 'oauth_failed' };
   }
-  const saved = await saveAccount(provider, payload, result);
-  if (saved.ok) {
-    logger.info('Social account connected', {
-      userId: input.userId,
-      accountId: saved.data.accountId,
-    });
-    await firstSync(saved.data.accountId);
+  const { platform } = provider;
+  const saved: ConnectOutcome<string[]> = payload.accountId
+    ? await saveReconnected(platform, input.userId, payload.accountId, authorized)
+    : { ok: true, data: await saveAccounts(platform, input.userId, authorized) };
+  if (!saved.ok) {
+    return saved;
   }
-  return saved;
+  const [accountId] = saved.data;
+  if (!accountId) {
+    return { ok: false, error: 'oauth_failed' };
+  }
+  await firstSyncs(input.userId, saved.data);
+  return { ok: true, data: { accountId } };
 }
 
 /** `/accounts` URL the connect routes redirect to, e.g. `?connected=<id>` or `?error=<code>`. */

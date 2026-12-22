@@ -36,6 +36,7 @@ vi.mock('next/server', async (importOriginal) => ({
 
 const startRoute = await import('@/app/api/connect/[platform]/route');
 const callbackRoute = await import('@/app/api/connect/[platform]/callback/route');
+const { mockProvider } = await import('@/modules/providers/mock');
 const { decryptSecret } = await import('@/shared/lib/crypto');
 
 const client = postgres(databaseUrl, { max: 1 });
@@ -62,6 +63,28 @@ async function connectMock(query = '', tamper?: (url: URL) => void) {
   const location = new URL(started.headers.get('location') ?? '');
   tamper?.(location);
   return callback('mock', location.toString(), started.cookies.get('oauth_state')?.value);
+}
+
+function page(name: string) {
+  return {
+    tokens: { accessToken: `mock-access-${name}`, scopes: [] },
+    profile: {
+      externalId: `mock-${name}`,
+      handle: name,
+      displayName: name,
+      profileUrl: `https://example.com/mock/${name}`,
+    },
+  };
+}
+
+/** Each account with its decrypted token and the result of its syncs. */
+async function connected() {
+  const rows = await client`
+    select sa.external_id, sa.access_token_enc,
+      array(select r.status::text from sync_run r where r.social_account_id = sa.id) as runs
+    from social_account sa join "user" u on u.id = sa.user_id
+    where u.email = ${OWNER} order by sa.external_id`;
+  return rows.map((row) => [row.external_id, decryptSecret(row.access_token_enc), row.runs]);
 }
 
 async function accountRows() {
@@ -160,6 +183,42 @@ describe('connect routes with the mock provider', () => {
     const rows = await accountRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]?.status).toBe('active');
+  });
+
+  it('connects every authorized account with its own token and first sync', async () => {
+    const exchange = vi.spyOn(mockProvider, 'exchangeCode');
+    try {
+      exchange.mockResolvedValueOnce([page('a-fail'), page('b')]);
+      const response = await connectMock();
+      expect(response.headers.get('location')).toContain('/accounts?connected=');
+      expect(await connected()).toEqual([
+        ['mock-a-fail', 'mock-access-a-fail', ['error']],
+        ['mock-b', 'mock-access-b', ['success']],
+      ]);
+    } finally {
+      exchange.mockRestore();
+    }
+  });
+
+  it('reconnects only the requested account, which must be among the authorized ones', async () => {
+    await connectMock();
+    const [row] = await accountRows();
+    const exchange = vi.spyOn(mockProvider, 'exchangeCode');
+    try {
+      const renewed = { ...page('demo'), tokens: { accessToken: 'renewed', scopes: [] } };
+      exchange.mockResolvedValueOnce([page('other'), renewed]);
+      const response = await connectMock(`?accountId=${row?.id}`);
+      expect(response.headers.get('location')).toContain(`connected=${row?.id}`);
+      const expected = [['mock-demo', 'renewed', ['success', 'success']]];
+      expect(await connected()).toEqual(expected);
+
+      exchange.mockResolvedValueOnce([page('other'), page('another')]);
+      const mismatch = await connectMock(`?accountId=${row?.id}`);
+      expect(mismatch.headers.get('location')).toContain('error=account_mismatch');
+      expect(await connected()).toEqual(expected);
+    } finally {
+      exchange.mockRestore();
+    }
   });
 
   it('refuses to reconnect an account that does not exist for the user', async () => {

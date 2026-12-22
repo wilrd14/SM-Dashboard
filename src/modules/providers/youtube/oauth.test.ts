@@ -79,7 +79,7 @@ describe('OAuth', () => {
   });
 
   it('exchanges the code and reads the channel', async () => {
-    const result = await exchange();
+    const [result] = await exchange();
     expect(result).toEqual({
       tokens: {
         accessToken: 'fixture-access',
@@ -114,8 +114,8 @@ describe('OAuth', () => {
   it('accepts a new channel without handle or avatar', async () => {
     const snippet = { title: 'Canal nuevo', thumbnails: { default: { url: '' } } };
     reply('channels', { body: { items: [{ id: CHANNEL_ID, snippet }] } });
-    const { profile } = await exchange();
-    expect(profile).toMatchObject({ handle: 'Canal nuevo', avatarUrl: undefined });
+    const [account] = await exchange();
+    expect(account?.profile).toMatchObject({ handle: 'Canal nuevo', avatarUrl: undefined });
   });
 
   it('names the permission the user did not grant', async () => {

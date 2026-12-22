@@ -139,7 +139,7 @@ export const youtubeProvider: SocialProvider = {
   getAuthorizationUrl,
   async exchangeCode(p) {
     const tokens = await exchangeCodeForTokens(p);
-    return { tokens, profile: await fetchProfile(tokens.accessToken) };
+    return [{ tokens, profile: await fetchProfile(tokens.accessToken) }];
   },
   refreshTokens,
 
