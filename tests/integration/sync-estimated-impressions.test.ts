@@ -9,6 +9,17 @@ const { xProvider } = await import('@/modules/providers/x');
 const { youtubeProvider } = await import('@/modules/providers/youtube');
 const { getAccountDetail } = await import('@/modules/metrics/service');
 const { syncAccount } = await import('@/modules/metrics/sync-service');
+const { getEnv } = await import('@/shared/config/env');
+
+// Without keys the sync refuses the network; no request leaves, the providers are mocked.
+Object.assign(getEnv(), {
+  TIKTOK_CLIENT_KEY: 'fixture',
+  TIKTOK_CLIENT_SECRET: 'fixture',
+  X_CLIENT_ID: 'fixture',
+  X_CLIENT_SECRET: 'fixture',
+  GOOGLE_CLIENT_ID: 'fixture',
+  GOOGLE_CLIENT_SECRET: 'fixture',
+});
 
 const USER = 'sync-estimated';
 const PROVIDERS = { tiktok: tiktokProvider, x: xProvider, youtube: youtubeProvider };
