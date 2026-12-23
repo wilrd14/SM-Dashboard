@@ -25,7 +25,8 @@ vi.mock('@/modules/providers/registry', () => ({ getProvider: () => registry.pro
 
 // Set before the dynamic import: modules read the environment when they load.
 process.env.DATABASE_URL ??= 'postgresql://sm_dashboard:sm_dashboard@localhost:5432/sm_dashboard';
-process.env.APP_URL ??= 'http://localhost:3000';
+// Fixed, because the tests compare whole URLs.
+process.env.APP_URL = 'http://localhost:3000';
 process.env.TOKEN_ENCRYPTION_KEY ??= 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 process.env.CRON_SECRET ??= 'replace-with-a-long-random-string';
 
