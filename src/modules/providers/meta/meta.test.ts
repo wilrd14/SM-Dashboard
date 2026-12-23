@@ -32,7 +32,7 @@ describe('Meta provider registration and configuration', () => {
     });
     expect(facebookProvider.capabilities.metrics).toEqual({
       followers: true,
-      impressions: false,
+      impressions: true,
       reach: false,
       engagements: false,
       profileViews: true,

@@ -10,7 +10,7 @@ type Metrics = z.output<typeof metricsSchema>['data'];
 
 // Page insights: https://developers.facebook.com/docs/graph-api/reference/insights/
 // Retired Page metrics and their replacements: https://developers.facebook.com/documentation/pages-api/platforminsights/page/deprecated-metrics
-const PAGE_INSIGHTS = ['page_follows', 'page_views_total'];
+const PAGE_INSIGHTS = ['page_follows', 'page_views_total', 'page_media_view'];
 // https://developers.facebook.com/documentation/instagram-platform/api-reference/instagram-user/insights
 const IG_INSIGHTS = 'reach';
 // These two have no time series, only the total of a range.
@@ -140,6 +140,7 @@ export async function fetchPageMetrics(
     .map(([date, row]) => ({
       date,
       followers: row.page_follows,
+      impressions: row.page_media_view,
       profileViews: row.page_views_total,
     }));
 }

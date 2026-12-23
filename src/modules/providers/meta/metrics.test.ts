@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { facebookProvider, instagramProvider } from '.';
 import insights from './__fixtures__/insights.json';
 import follows from './__fixtures__/page-follows.json';
+import mediaViews from './__fixtures__/page-media-view.json';
 import views from './__fixtures__/page-views-total.json';
 import { callsTo, failure, reply, setupFakeMeta, TOKENS } from './test-helpers';
 
@@ -78,10 +79,11 @@ describe('Page daily metrics', () => {
   it('dates each value on the day that ended, from the first to the last day asked for', async () => {
     reply('page_follows', { body: follows });
     reply('page_views_total', { body: views });
+    reply('page_media_view', { body: mediaViews });
     expect(await pageMetrics()).toEqual([
-      { date: '2026-03-07', followers: 11, profileViews: 61 },
-      { date: '2026-03-08', followers: 12, profileViews: 62 },
-      { date: '2026-03-09', followers: 13, profileViews: 63 },
+      { date: '2026-03-07', followers: 11, impressions: 0, profileViews: 61 },
+      { date: '2026-03-08', followers: 12, impressions: 5, profileViews: 62 },
+      { date: '2026-03-09', followers: 13, impressions: 6, profileViews: 63 },
     ]);
     expect(insightsParams()).toMatchObject({
       since: unix('2026-03-07'),
@@ -109,7 +111,16 @@ describe('Page metrics that fail', () => {
     ]);
   });
 
-  it('fails when Meta refuses both', async () => {
+  it('keeps the other metrics when Meta refuses the media views', async () => {
+    reply('page_follows', { body: follows });
+    reply('page_views_total', { body: views });
+    reply('page_media_view', refused);
+    expect(await pageMetrics('2026-03-09', '2026-03-09')).toEqual([
+      { date: '2026-03-09', followers: 13, impressions: undefined, profileViews: 63 },
+    ]);
+  });
+
+  it('fails when Meta refuses all of them', async () => {
     reply('/insights', refused);
     expect((await failure(pageMetrics())).kind).toBe('permanent');
   });
@@ -131,7 +142,7 @@ describe.each([
   {
     platform: 'facebook',
     fetchMetrics: pageMetrics,
-    metrics: ['page_follows', 'page_views_total'],
+    metrics: ['page_follows', 'page_views_total', 'page_media_view'],
   },
 ])('$platform ranges', ({ fetchMetrics, metrics }) => {
   const DAY = 86_400;

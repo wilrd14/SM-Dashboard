@@ -32,7 +32,7 @@ export const facebookProvider: SocialProvider = {
   capabilities: {
     metrics: {
       followers: true,
-      impressions: false,
+      impressions: true,
       reach: false,
       engagements: false,
       profileViews: true,
