@@ -1,0 +1,14 @@
+{
+  "data": {
+    "id": "2244994945",
+    "name": "Cuenta de prueba",
+    "username": "cuenta_prueba",
+    "profile_image_url": "https://example.com/avatar_normal.jpg",
+    "public_metrics": {
+      "followers_count": 1523,
+      "following_count": 210,
+      "post_count": 940,
+      "listed_count": 12
+    }
+  }
+}

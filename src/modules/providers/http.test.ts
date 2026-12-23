@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { parseRetryAfter, providerFetch } from './http';
+import { parseRateLimitReset, parseRetryAfter, providerFetch } from './http';
 import { ProviderError } from './types';
 
 function jsonResponse(status: number, body = 'error', headers?: HeadersInit): Response {
@@ -176,6 +176,51 @@ describe('providerFetch', () => {
       message:
         'HTTP 400 code:scope_not_authorized code:rate_limit_exceeded error:temporarily_unavailable',
     });
+  });
+
+  it('keeps the problem types of X but not other addresses', async () => {
+    const body = JSON.stringify([
+      { type: 'https://api.x.com/2/problems/credits-depleted', detail: 'fixture-access' },
+      { type: 'https://api.x.com/2/problems/fixture-access' },
+      { type: 'https://apiaxacom/2/problems/missing-scopes' },
+    ]);
+    const fetchImpl = vi.fn(async () => jsonResponse(402, body));
+    await expect(providerFetch('https://example.com', {}, { fetchImpl })).rejects.toMatchObject({
+      kind: 'permanent',
+      message: 'HTTP 402 type:https://api.x.com/2/problems/credits-depleted',
+    });
+  });
+
+  it('waits until x-rate-limit-reset on a 429 without Retry-After', async () => {
+    const reset = String(Math.floor(Date.now() / 1000) + 600);
+    const limited = vi.fn(async () => jsonResponse(429, 'slow', { 'x-rate-limit-reset': reset }));
+    const error = await providerFetch('https://example.com', {}, { fetchImpl: limited }).catch(
+      (reason: unknown) => reason,
+    );
+    expect(error).toMatchObject({ kind: 'rate_limited' });
+    expect((error as ProviderError).retryAfterSeconds).toBeGreaterThan(590);
+    expect(limited).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefers Retry-After and ignores x-rate-limit-reset outside a 429', async () => {
+    const reset = String(Math.floor(Date.now() / 1000) + 600);
+    const sleep = vi.fn(async () => undefined);
+    const headers = { 'x-rate-limit-reset': reset };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(429, 'slow', { ...headers, 'retry-after': '2' }))
+      .mockResolvedValueOnce(jsonResponse(503, 'down', headers))
+      .mockResolvedValueOnce(jsonResponse(200, 'ok'));
+    await providerFetch('https://example.com', {}, { fetchImpl, sleep });
+    expect(sleep.mock.calls).toEqual([[2000], [500]]);
+  });
+
+  it('parses x-rate-limit-reset, with a past or invalid one as absent', () => {
+    const now = Date.parse('2026-01-01T00:00:00Z');
+    expect(parseRateLimitReset(String(now / 1000 + 42), now)).toBe(42);
+    expect(parseRateLimitReset(String(now / 1000 - 5), now)).toBeUndefined();
+    expect(parseRateLimitReset('nope', now)).toBeUndefined();
+    expect(parseRateLimitReset(null, now)).toBeUndefined();
   });
 
   it('maps a timeout to kind temporary', async () => {

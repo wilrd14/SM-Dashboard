@@ -31,6 +31,15 @@ export function parseRetryAfter(value: string | null, now = Date.now()): number 
   return Math.max(0, Math.ceil((date - now) / 1000));
 }
 
+/**
+ * Seconds until `x-rate-limit-reset` (Unix time in seconds). A reset already past counts as
+ * absent, so that the usual backoff applies: https://docs.x.com/x-api/fundamentals/rate-limits
+ */
+export function parseRateLimitReset(value: string | null, now = Date.now()): number | undefined {
+  const seconds = Math.ceil(Number(value) - now / 1000);
+  return seconds > 0 ? seconds : undefined;
+}
+
 function backoffMs(attempt: number, retryAfterSeconds?: number): number {
   if (retryAfterSeconds !== undefined) {
     return retryAfterSeconds * 1000;
@@ -95,6 +104,13 @@ const KNOWN_CODES = [
   // TikTok Display API v2, https://developers.tiktok.com/doc/tiktok-api-v2-error-handling/
   'access_token_invalid|scope_not_authorized|scope_permission_missed|rate_limit_exceeded',
   'invalid_params|invalid_param|internal_error',
+  // X problem types, https://docs.x.com/x-api/fundamentals/response-codes-and-errors and
+  // https://api.x.com/2/openapi.json
+  ...[
+    'credits-depleted|spend-cap-reached|usage-capped|rate-limit-exceeded|too-many-requests',
+    'missing-scopes|unsupported-authentication|client-forbidden|not-authorized-for-resource',
+    'invalid-request|resource-not-found|user-suspended|user-deactivated|internal-error',
+  ].map((types) => `https://api\\.x\\.com/2/problems/(?:${types})`),
 ].join('|');
 const ERROR_CODES = new RegExp(
   `"(?:error|type|code|error_subcode|status|reason|serviceErrorCode)"\\s*:\\s*(?:"(?:${KNOWN_CODES})"|\\d{1,9}\\b)`,
@@ -123,8 +139,8 @@ function isAbort(error: unknown): boolean {
 
 /**
  * fetch wrapper: 15 s timeout, up to 3 attempts on 429/5xx and network failures,
- * respects Retry-After, and converts failures into ProviderError. A Retry-After over 10 s is
- * not waited: it fails at once with `retryAfterSeconds`.
+ * respects Retry-After (or `x-rate-limit-reset` on a 429), and converts failures into
+ * ProviderError. A wait over 10 s is not made: it fails at once with `retryAfterSeconds`.
  */
 export async function providerFetch(
   input: string | URL,
@@ -162,7 +178,12 @@ export async function providerFetch(
       return response;
     }
 
-    const retryAfter = parseRetryAfter(response.headers.get('retry-after'));
+    // X sends its reset header on every answer, so only a 429 makes it a wait.
+    const retryAfter =
+      parseRetryAfter(response.headers.get('retry-after')) ??
+      (response.status === 429
+        ? parseRateLimitReset(response.headers.get('x-rate-limit-reset'))
+        : undefined);
     const retryable = response.status === 429 || response.status >= 500;
     const message = await readErrorMessage(response);
     lastError = new ProviderError(kindForStatus(response.status), message, {
