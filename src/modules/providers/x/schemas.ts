@@ -24,9 +24,15 @@ export const meSchema = z.object({
   }),
 });
 
+const optionalNote = z.object({ text: z.string() }).optional().catch(undefined);
+
 const postSchema = z.object({
   id: z.string().min(1),
   text: z.string().optional().catch(undefined),
+  // The OpenAPI file (https://api.x.com/2/openapi.json) names it `note_post` and the guides
+  // `note_tweet`: https://docs.x.com/x-api/fundamentals/data-dictionary
+  note_post: optionalNote,
+  note_tweet: optionalNote,
   created_at: z.string().pipe(z.coerce.date()),
   attachments: z
     .object({ media_keys: z.array(z.string()).nullish() })

@@ -64,7 +64,10 @@ async function requestTokens(
     const { kind, message, status, retryAfterSeconds } = error;
     // Any other 401 or 403 here means wrong app credentials, which reconnecting does not fix.
     const fallback = kind === 'auth' ? 'permanent' : kind;
-    const isRejected = rejected.some((code) => message.includes(`error:${code}`));
+    // A 5xx or a 429 can carry the same codes, but it passes on its own.
+    const isRejected =
+      (kind === 'auth' || kind === 'permanent') &&
+      rejected.some((code) => message.includes(`error:${code}`));
     throw new ProviderError(isRejected ? 'auth' : fallback, message, { status, retryAfterSeconds });
   }
   const token = await parseJson(response, tokenSchema);
