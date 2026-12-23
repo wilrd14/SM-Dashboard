@@ -9,7 +9,7 @@ vi.mock('@/modules/metrics/write-repository', async (importOriginal) => {
 });
 
 const { encryptSecret } = await import('@/shared/lib/crypto');
-const { getTokensForAccount } = await import('@/modules/accounts/repository');
+const { getTokensForAccount, setNeedsReauth } = await import('@/modules/accounts/repository');
 const { encryptTokens } = await import('@/modules/accounts/service');
 const { syncAccount } = await import('@/modules/metrics/sync-service');
 const { closeStaleSyncRuns, finishSyncRun } = await import('@/modules/metrics/write-repository');
@@ -203,6 +203,17 @@ describe('reconnecting an account while an older run is open', () => {
 
     expect(await state()).toEqual(HEALTHY);
     expect((await getTokensForAccount(accountId))?.accessTokenEnc).toBe(stored);
+  });
+
+  it('is not undone by a rejection of the tokens it replaced', async () => {
+    const rejected = (await getTokensForAccount(accountId))?.accessTokenEnc ?? '';
+    await reconnect();
+    expect(await setNeedsReauth(accountId, rejected)).toBe(false);
+    expect(await state()).toEqual(HEALTHY);
+
+    const current = (await getTokensForAccount(accountId))?.accessTokenEnc ?? '';
+    expect(await setNeedsReauth(accountId, current)).toBe(true);
+    expect(await state()).toMatchObject({ status: 'needs_reauth' });
   });
 
   it('is not undone by a rejection that arrives before its sync opens', async () => {
