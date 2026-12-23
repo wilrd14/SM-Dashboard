@@ -5,6 +5,7 @@ import {
   chartPlatforms,
   defaultHighlight,
   hasChartData,
+  networkLabel,
   toChartRows,
   trendOf,
 } from '@/modules/metrics/components/chart-data';
@@ -120,5 +121,15 @@ describe('trendOf', () => {
 
   it('is flat without data', () => {
     expect(trendOf([null, null])).toBe('flat');
+  });
+});
+
+describe('networkLabel', () => {
+  it('marks as estimated only the impressions of the networks that do not give them', () => {
+    expect(networkLabel('tiktok', 'impressions')).toBe('TikTok (estimado)');
+    expect(networkLabel('youtube', 'impressions')).toBe('YouTube');
+    for (const metric of ['followers', 'reach', 'engagements'] as const) {
+      expect(networkLabel('tiktok', metric)).toBe('TikTok');
+    }
   });
 });

@@ -28,13 +28,13 @@ const account = (platform: 'youtube' | 'tiktok', followers: number): AccountSumm
   engagementRate: null,
 });
 
-function render(impressions: number | null) {
+function render(impressions: number | null, tiktok: number | null = null) {
   const series: DashboardSeriesDay[] = [
     {
       date: '2026-12-22',
       total: { ...empty, impressions, followers: 57 },
       platforms: [
-        { ...empty, platform: 'tiktok', followers: 50 },
+        { ...empty, platform: 'tiktok', followers: 50, impressions: tiktok },
         { ...empty, platform: 'youtube', followers: 7, impressions },
       ],
     },
@@ -63,6 +63,12 @@ describe('DashboardOverview', () => {
     const html = render(12);
     expect(html).toMatch(/aria-pressed="true"[^>]*><span[^>]*><\/span>YouTube<\/button>/);
     expect(html).not.toContain('TikTok');
+  });
+
+  it('marks the networks whose impressions are estimated', () => {
+    const html = render(12, 5);
+    expect(html).toContain('TikTok (estimado)</button>');
+    expect(html).toContain('YouTube</button>');
   });
 
   it('keeps the empty text when no network has data in the metric', () => {

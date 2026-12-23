@@ -136,7 +136,7 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
             description={post.filteredEmptyDescription}
             action={
               <Link
-                className="rounded-control text-primary underline focus-visible:outline-2 focus-visible:outline-focus"
+                className="inline-flex min-h-11 items-center rounded-control text-primary underline focus-visible:outline-2 focus-visible:outline-focus md:min-h-0"
                 href="/posts"
               >
                 {post.clearFilters}

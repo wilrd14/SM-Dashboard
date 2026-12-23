@@ -6,6 +6,7 @@ import { latestValue, sumNullable } from '@/modules/metrics/components/account-d
 import { trendOf } from '@/modules/metrics/components/chart-data';
 import { formatCompact, formatDay, formatExact } from '@/modules/metrics/components/format';
 import type { DailyMetrics } from '@/modules/metrics/repository';
+import { ESTIMATED_IMPRESSIONS } from '@/modules/metrics/schemas';
 import { es } from '@/shared/lib/i18n/es';
 import { LineChart, type ChartDatum, type ChartSeries } from '@/shared/ui/chart/line-chart';
 import type { Platform } from '@/shared/ui/platform-icon';
@@ -78,9 +79,13 @@ function AccountChart({
 export function AccountDetailCharts({ series, platform, period }: AccountDetailChartsProps) {
   const color = `var(--platform-${platform})`;
   const values = (key: MetricKey) => series.map((day) => day[key]);
+  const labelOf = (key: MetricKey) =>
+    key === 'impressions' && ESTIMATED_IMPRESSIONS.includes(platform)
+      ? es.metrics.estimatedImpressions
+      : es.metrics[key].label;
   const metricSeries = (key: MetricKey): ChartSeries => ({
     key,
-    label: es.metrics[key].label,
+    label: labelOf(key),
     color,
   });
 
@@ -102,6 +107,7 @@ export function AccountDetailCharts({ series, platform, period }: AccountDetailC
           title={copy.reachChart}
           summary={copy.reachSummary(
             period,
+            labelOf('impressions'),
             shown(sumNullable(values('impressions'))),
             shown(sumNullable(values('reach'))),
             trend(values('impressions')),

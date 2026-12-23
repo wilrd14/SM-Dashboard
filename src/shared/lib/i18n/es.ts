@@ -64,7 +64,7 @@ export const es = {
     impressions: {
       label: 'Impresiones',
       definition:
-        'Veces que se mostró tu contenido, contando las repeticiones. En YouTube son las visualizaciones.',
+        'Veces que se mostró tu contenido, contando las repeticiones. En YouTube son las visualizaciones. En TikTok y X son una estimación: lo que crecen las visualizaciones entre sincronizaciones.',
     },
     reach: { label: 'Alcance', definition: 'Personas distintas que vieron tu contenido.' },
     engagements: {
@@ -75,6 +75,8 @@ export const es = {
       label: 'Tasa de interacción',
       definition: 'Interacciones entre alcance (o entre impresiones si la red no da alcance).',
     },
+    estimated: (platform: string) => `${platform} (estimado)`,
+    estimatedImpressions: 'Impresiones (estimadas)',
     unavailable: 'No disponible',
     whatIs: (label: string) => `Qué es ${label}`,
     up: 'Sube',
@@ -225,8 +227,14 @@ export const es = {
       engagementsChart: 'Interacciones por día',
       followersSummary: (period: string, latest: string, trend: string) =>
         `Seguidores por día, ${period}. Último valor: ${latest}. Tendencia: ${trend}.`,
-      reachSummary: (period: string, impressions: string, reach: string, trend: string) =>
-        `Impresiones y alcance por día, ${period}. Impresiones: ${impressions}. Alcance: ${reach}. Tendencia de impresiones: ${trend}.`,
+      reachSummary: (
+        period: string,
+        label: string,
+        impressions: string,
+        reach: string,
+        trend: string,
+      ) =>
+        `Impresiones y alcance por día, ${period}. ${label}: ${impressions}. Alcance: ${reach}. Tendencia de impresiones: ${trend}.`,
       engagementsSummary: (period: string, total: string, trend: string) =>
         `Interacciones por día, ${period}. Total: ${total}. Tendencia: ${trend}.`,
       topPosts: 'Mejores publicaciones',
