@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sm-dashboard-panel",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // The only address of the app, behind Cloudflare Access. No workers.dev or preview URLs.
+  "routes": [{ "pattern": "panel.wilrd14.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["0 * * * *"] },
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID" }],
+  // Everything else is a secret of the Worker (see README.md). Never write one here.
+  "vars": {
+    "APP_URL": "https://panel.wilrd14.dev",
+    "AUTH_MODE": "cloudflare-access",
+    "ENABLE_MOCK_PROVIDER": "false",
+  },
+  "observability": { "enabled": true },
+}

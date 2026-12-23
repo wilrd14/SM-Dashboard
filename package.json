@@ -7,6 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "build:worker": "opennextjs-cloudflare build",
     "lint": "eslint . --max-warnings 0 && tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
@@ -42,6 +43,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@opennextjs/cloudflare": "^1.21.2",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "^4.3.3",
     "@types/node": "^22",
@@ -57,6 +59,7 @@
     "typescript": "^5",
     "typescript-eslint": "^8.76.0",
     "vite": "^8.4.4",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "wrangler": "^4.177.0"
   }
 }
