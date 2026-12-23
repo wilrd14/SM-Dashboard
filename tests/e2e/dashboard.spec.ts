@@ -110,3 +110,33 @@ test('picking a KPI switches the daily chart, which is also available as a table
   // Header and one row per day of the range.
   await expect(table.getByRole('row')).toHaveCount(31);
 });
+
+test('every network is drawn in its color and the estimated ones say so', async ({ page }) => {
+  await createTwoNetworks();
+  const tiktok = await createAccount({ platform: 'tiktok', displayName: 'TikTok Luna' });
+  await addDailyMetrics(tiktok, 30, () => ({
+    followers: 90,
+    impressions: 20,
+    reach: null,
+    engagements: null,
+  }));
+  await page.goto('/dashboard');
+
+  const chart = page.getByRole('img', { name: /^Impresiones por día/ });
+  for (const platform of ['instagram', 'youtube', 'tiktok']) {
+    await expect(chart.locator(`path[stroke="var(--platform-${platform})"]`)).not.toHaveCount(0);
+  }
+  const legend = page.getByRole('group', { name: 'Red destacada' });
+  await expect(legend.getByRole('button')).toHaveText([
+    'Instagram',
+    'TikTok (estimado)',
+    'YouTube',
+  ]);
+  // Followers come from the network itself.
+  await expect(async () => {
+    await kpi(page, 'Seguidores').click();
+    await expect(legend.getByRole('button', { name: 'TikTok', exact: true })).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass();
+});

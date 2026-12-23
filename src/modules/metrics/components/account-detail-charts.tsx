@@ -6,6 +6,7 @@ import { latestValue, sumNullable } from '@/modules/metrics/components/account-d
 import { trendOf } from '@/modules/metrics/components/chart-data';
 import { formatCompact, formatDay, formatExact } from '@/modules/metrics/components/format';
 import type { DailyMetrics } from '@/modules/metrics/repository';
+import { ESTIMATED_IMPRESSIONS } from '@/modules/metrics/schemas';
 import { es } from '@/shared/lib/i18n/es';
 import { LineChart, type ChartDatum, type ChartSeries } from '@/shared/ui/chart/line-chart';
 import type { Platform } from '@/shared/ui/platform-icon';
@@ -80,7 +81,10 @@ export function AccountDetailCharts({ series, platform, period }: AccountDetailC
   const values = (key: MetricKey) => series.map((day) => day[key]);
   const metricSeries = (key: MetricKey): ChartSeries => ({
     key,
-    label: es.metrics[key].label,
+    label:
+      key === 'impressions' && ESTIMATED_IMPRESSIONS.includes(platform)
+        ? es.metrics.estimatedImpressions
+        : es.metrics[key].label,
     color,
   });
 

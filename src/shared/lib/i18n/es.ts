@@ -64,7 +64,7 @@ export const es = {
     impressions: {
       label: 'Impresiones',
       definition:
-        'Veces que se mostró tu contenido, contando las repeticiones. En YouTube son las visualizaciones.',
+        'Veces que se mostró tu contenido, contando las repeticiones. En YouTube son las visualizaciones. En TikTok y X se estiman con lo que suben tus publicaciones entre sincronizaciones.',
     },
     reach: { label: 'Alcance', definition: 'Personas distintas que vieron tu contenido.' },
     engagements: {
@@ -75,6 +75,8 @@ export const es = {
       label: 'Tasa de interacción',
       definition: 'Interacciones entre alcance (o entre impresiones si la red no da alcance).',
     },
+    estimated: (platform: string) => `${platform} (estimado)`,
+    estimatedImpressions: 'Impresiones (estimadas)',
     unavailable: 'No disponible',
     whatIs: (label: string) => `Qué es ${label}`,
     up: 'Sube',
