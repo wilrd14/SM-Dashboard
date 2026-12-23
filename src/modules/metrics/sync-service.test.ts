@@ -83,7 +83,7 @@ describe('postEngagements', () => {
 });
 
 describe('syncAccount', () => {
-  it('fetches 90 days on the first sync and 7 days of metrics afterwards', async () => {
+  it('fetches 90 days on the first sync and 7 days of metrics right after it', async () => {
     const fetchDailyMetrics = vi.spyOn(mockProvider, 'fetchDailyMetrics');
     await syncAccount(ACCOUNT_ID, 'connect', NOW);
     expect(fetchDailyMetrics.mock.calls[0]?.slice(2)).toEqual(['2026-09-22', '2026-12-20']);
@@ -100,6 +100,25 @@ describe('syncAccount', () => {
     expect(fetchDailyMetrics.mock.calls[1]?.slice(2)).toEqual(['2026-12-14', '2026-12-20']);
     expect(repo.markSynced).toHaveBeenCalledWith(ACCOUNT_ID, 'run-1', NOW);
     fetchDailyMetrics.mockRestore();
+  });
+
+  it.each([
+    ['a clock behind the last sync', -1, 7, 30],
+    ['30 h', 1.25, 8, 30],
+    ['10 days', 10, 17, 30],
+    ['40 days', 40, 47, 47],
+    ['200 days', 200, 90, 90],
+  ])('goes back to the last sync and 7 days more after %s', async (_label, gap, metrics, posts) => {
+    const day = 86_400_000;
+    const target = await repo.findSyncTarget(ACCOUNT_ID);
+    if (!target) throw new Error('No sync target');
+    const lastSyncedAt = new Date(NOW.getTime() - gap * day);
+    repo.findSyncTarget.mockResolvedValueOnce({ ...target, lastSyncedAt });
+    const fetchRecentPosts = vi.spyOn(mockProvider, 'fetchRecentPosts');
+    await syncAccount(ACCOUNT_ID, 'cron', NOW);
+    expect(repo.getLastDaysRange).toHaveBeenCalledWith('user-1', metrics, NOW);
+    expect(fetchRecentPosts.mock.calls[0]?.[2]).toEqual(new Date(NOW.getTime() - posts * day));
+    fetchRecentPosts.mockRestore();
   });
 
   it('answers NOT_FOUND without opening a run when the account does not exist', async () => {

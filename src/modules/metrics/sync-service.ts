@@ -31,10 +31,18 @@ export const CRON_BATCH_SIZE = 25;
 /** "Sincronizar ahora" can run once every 5 minutes per account. */
 export const MANUAL_SYNC_INTERVAL_MS = 5 * 60_000;
 
-/** Days of daily metrics and posts fetched: 90 on the first sync, then 7 and 30. */
-const FIRST_SYNC_DAYS = 90;
+/** Days fetched on the first sync, and the most on any other. */
+const MAX_DAYS = 90;
+/** Least days of metrics, and those read again before the last sync: networks report days late. */
 const METRIC_DAYS = 7;
 const POST_DAYS = 30;
+
+// Reaches back to the last successful sync, so a long pause leaves no gap.
+function daysToFetch(minimum: number, { lastSyncedAt }: SyncTarget, now: Date): number {
+  if (!lastSyncedAt) return MAX_DAYS;
+  const paused = Math.floor((now.getTime() - lastSyncedAt.getTime()) / DAY_MS);
+  return Math.min(MAX_DAYS, Math.max(minimum, paused + METRIC_DAYS));
+}
 
 /** Engagements stored with a snapshot: likes + comments + shares + saves; null if none reported. */
 export function postEngagements(metrics: ExternalPostData['metrics']): number | null {
@@ -76,10 +84,7 @@ async function fetchAndStore(
   if (!provider) {
     throw new SyncFailure('PROVIDER_PERMANENT', 'Platform is not configured');
   }
-  const firstSync = target.lastSyncedAt === null;
-  const metricDays = firstSync ? FIRST_SYNC_DAYS : METRIC_DAYS;
-  const postDays = firstSync ? FIRST_SYNC_DAYS : POST_DAYS;
-
+  const metricDays = daysToFetch(METRIC_DAYS, target, now);
   const { from, to } = await getLastDaysRange(target.userId, metricDays, now);
   const utcToday = now.toISOString().slice(0, 10);
   const daily = await provider.fetchDailyMetrics(
@@ -98,7 +103,7 @@ async function fetchAndStore(
   const posts = await provider.fetchRecentPosts(
     tokens,
     target.externalId,
-    new Date(now.getTime() - postDays * DAY_MS),
+    new Date(now.getTime() - daysToFetch(POST_DAYS, target, now) * DAY_MS),
   );
   await upsertPostsWithSnapshots(
     target.id,
