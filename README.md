@@ -1,7 +1,51 @@
+<div align="center">
+
 # SM-Dashboard
 
-Panel privado de métricas de Instagram, Facebook, X, LinkedIn, TikTok y YouTube, para un solo dueño.
-Next.js 16, PostgreSQL y Drizzle; en producción, Cloudflare Workers con Neon.
+**Las métricas de todas tus redes sociales, en un solo panel.**
+
+[![CI](https://github.com/wilrd14/SM-Dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/wilrd14/SM-Dashboard/actions/workflows/ci.yml)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-estricto-3178C6?logo=typescript&logoColor=white)
+![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/dashboard-dark.png">
+  <img alt="Dashboard con los indicadores de los últimos 30 días y la gráfica de impresiones por red" src=".github/assets/dashboard-light.png" width="100%">
+</picture>
+
+<sub>Vista previa con datos de demostración.</sub>
+
+</div>
+
+## Qué es
+
+SM-Dashboard reúne en una sola pantalla las métricas de Instagram, Facebook, X, LinkedIn, TikTok y YouTube, para no tener que abrir seis aplicaciones y comparar los números a mano. Es un panel privado, para un solo dueño, y solo consulta datos: no publica nada en tus redes.
+
+## Qué hace
+
+- **Dashboard:** seguidores, impresiones, alcance, interacciones y tasa de interacción de los últimos 7, 30 o 90 días, comparados con el periodo anterior.
+- **Gráficas por red:** cada red con su color, y una tabla con los mismos datos.
+- **Detalle de cuenta:** la evolución de cada cuenta y sus mejores publicaciones.
+- **Publicaciones:** todas en una lista, con filtros y orden por fecha o por tasa de interacción.
+- **Exportar a CSV:** los días y las redes que tengas elegidos.
+- **Avisos:** cuando una sincronización falla o hay que volver a conectar una cuenta.
+- **Tema claro y oscuro**, y diseño adaptado a móvil, tableta y escritorio.
+
+Cada red da datos distintos. TikTok y X no ofrecen impresiones diarias, así que la app las estima con lo que crecen las visualizaciones entre sincronizaciones y las marca como «(estimado)».
+
+## Stack
+
+| Parte      | Tecnología                                         |
+| ---------- | -------------------------------------------------- |
+| Aplicación | Next.js 16 (App Router), React 19, TypeScript      |
+| Interfaz   | Tailwind CSS 4, Radix UI, Recharts, Lucide         |
+| Datos      | PostgreSQL 17, Drizzle ORM, Zod                    |
+| Seguridad  | Cloudflare Access, tokens cifrados con AES-256-GCM |
+| Pruebas    | Vitest, Playwright, axe-core                       |
+| Producción | Cloudflare Workers (OpenNext), Hyperdrive y Neon   |
+
+Es un monolito modular: cada área (cuentas, métricas, avisos, ajustes) vive en `src/modules/`, y cada red social es un adaptador en `src/modules/providers/`.
 
 ## Puesta en marcha local
 
@@ -41,6 +85,9 @@ Los tests de integración necesitan `DATABASE_URL_TEST` en el entorno y **vacía
 
 ## Variables de entorno
 
+<details>
+<summary>Ver todas las variables</summary>
+
 | Variable                                       | Uso                                                                                                            | En producción                                 |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `DATABASE_URL`                                 | Conexión a PostgreSQL                                                                                          | No se define: la da Hyperdrive                |
@@ -65,7 +112,12 @@ Las claves de las redes son opcionales: sin ellas, esa red aparece como no confi
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 ```
 
+</details>
+
 ## Registrar las apps de las redes
+
+<details>
+<summary>Ver las direcciones de retorno de cada red</summary>
 
 En la consola de desarrollador de cada red, añade la dirección de retorno `<APP_URL>/api/connect/<platform>/callback`. La app solo pide permisos de lectura, salvo en LinkedIn, que exige `rw_organization_admin` para las estadísticas.
 
@@ -80,18 +132,23 @@ En la consola de desarrollador de cada red, añade la dirección de retorno `<AP
 
 En local, la misma ruta sobre `http://localhost:3000`.
 
+</details>
+
 ## Desplegar en Cloudflare
+
+<details>
+<summary>Ver los pasos</summary>
 
 La app es un Worker (`sm-dashboard-panel`) en `panel.wilrd14.dev`, detrás de Cloudflare Access. No tiene dirección `workers.dev` ni de vista previa. `sm-dashboard.wilrd14.dev` es otro Worker, con las páginas públicas de privacidad y condiciones, y no se toca.
 
 Los pasos 1 a 6 se hacen una sola vez y en este orden, para que la app nunca esté publicada sin Access.
 
-### 1. Neon
+#### 1. Neon
 
 1. Crea un proyecto con PostgreSQL 17 en https://console.neon.tech.
 2. En **Connect**, desactiva **Connection pooling** y copia la cadena de conexión. Es la directa: su servidor no lleva `-pooler`.
 
-### 2. Hyperdrive
+#### 2. Hyperdrive
 
 Antes, contrata el plan Workers Paid: el gratuito da 10 ms de CPU por petición y la app necesita más.
 
@@ -99,13 +156,13 @@ Antes, contrata el plan Workers Paid: el gratuito da 10 ms de CPU por petición 
 2. **Desactiva la caché de consultas.** Con ella, la app podría mostrar datos anteriores al último cambio.
 3. Copia el identificador y ponlo en `wrangler.jsonc`, en lugar de `REPLACE_WITH_HYPERDRIVE_ID`. No es un secreto. Súbelo a `main`.
 
-### 3. Cloudflare Access
+#### 3. Cloudflare Access
 
 1. En **Zero Trust > Access controls > Applications**, crea una aplicación **Self-hosted and private** con el dominio público `panel.wilrd14.dev`, sin ruta, para que cubra todo.
 2. Añade una política **Allow** cuyo único criterio sea **Emails** con tu email. No crees ninguna política **Bypass**.
 3. Anota la etiqueta **AUD** de la aplicación y el dominio del equipo (`https://<equipo>.cloudflareaccess.com`).
 
-### 4. GitHub
+#### 4. GitHub
 
 En el repositorio, abre **Settings > Secrets and variables > Actions** y añade estos secretos:
 
@@ -115,31 +172,39 @@ En el repositorio, abre **Settings > Secrets and variables > Actions** y añade 
 | `CLOUDFLARE_ACCOUNT_ID` | Identificador de la cuenta de Cloudflare                                                                  |
 | `NEON_DATABASE_URL`     | La cadena directa de Neon del paso 1                                                                      |
 
-### 5. Primer despliegue
+#### 5. Primer despliegue
 
 En **Actions > Deploy > Run workflow**, elige `main`. Compila, aplica las migraciones en Neon y publica. El dominio lo crea el propio despliegue, así que `panel.wilrd14.dev` no debe tener antes un registro DNS.
 
 Hasta completar el paso 6, la app responde "SM-Dashboard no está bien configurado". Es lo esperado: sin configuración no deja entrar a nadie.
 
-### 6. Secretos del Worker
+#### 6. Secretos del Worker
 
 En **Workers & Pages > sm-dashboard-panel > Settings > Variables and Secrets**, añade con el tipo **Secret** cada variable marcada como "Secreto del Worker" en la tabla de arriba. Genera valores nuevos para `TOKEN_ENCRYPTION_KEY` y `CRON_SECRET`, y guárdalos en un gestor de contraseñas. Los siguientes despliegues los conservan.
 
-### 7. Comprobar
+#### 7. Comprobar
 
 1. Abre https://panel.wilrd14.dev en una ventana privada: debe aparecer el login de Cloudflare Access y, tras entrar, el dashboard.
 2. En el Worker, **Settings > Triggers** muestra el cron `0 * * * *`. Tras la siguiente hora en punto, los registros muestran "Scheduled sync finished".
 
 Para publicar cambios basta con repetir el paso 5.
 
-### Sincronización programada
+#### Sincronización programada
 
 El Cron Trigger se ejecuta cada hora dentro del Worker y llama al endpoint `/api/cron/sync-metrics` sin salir a Internet. Cada ejecución sincroniza hasta 25 cuentas que lleven más de 6 horas sin actualizarse. Si falla, aparece como error en los registros del Worker.
 
 Un programador externo también puede llamar a `POST /api/cron/sync-metrics` con la cabecera `Authorization: Bearer <CRON_SECRET>`, pero Access lo bloquea. Haría falta una aplicación de Access para `panel.wilrd14.dev/api/cron/*` con una política **Bypass**, que deja esa ruta pública. Úsalo solo si el Cron Trigger no sirve.
 
-### Volver atrás
+#### Volver atrás
 
 - **Código:** en **Workers & Pages > sm-dashboard-panel > Deployments**, elige la versión anterior y pulsa **Rollback**. Después revierte el cambio en `main`, porque el siguiente despliegue publica lo que haya ahí.
 - **Base de datos:** volver a otra versión del Worker no deshace las migraciones. Antes de un despliegue con migraciones, crea una rama en Neon como copia; para recuperar datos, usa **Backup & Restore** de Neon.
 - **Cortar el acceso:** en Access, borra la política **Allow**. Sin ella no entra nadie, y la sincronización sigue.
+
+</details>
+
+## Autor
+
+Hecho por **Williams R. Villavizar Hdez.**, desarrollador frontend y estudiante de Informática en Santo Domingo.
+
+[wilrd14.dev](https://wilrd14.dev) · [GitHub](https://github.com/wilrd14)
