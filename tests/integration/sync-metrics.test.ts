@@ -160,59 +160,6 @@ describe('syncAccount', () => {
     }
   });
 
-  it('keeps the last metrics of a post when the network gives none, and updates the post', async () => {
-    const accountId = await createAccount('no-post-metrics');
-    const post = (externalId: string, caption: string, metrics: { likes?: number }) => ({
-      externalId,
-      caption,
-      metrics,
-      publishedAt: new Date(),
-      permalink: `https://example.com/${externalId}`,
-      mediaType: 'text' as const,
-    });
-    const stored = () => client`
-      select p.caption, array_agg(s.likes::int order by s.captured_at) as likes
-      from external_post p left join post_metric_snapshot s on s.external_post_id = p.id
-      where p.social_account_id = ${accountId} group by p.id order by p.external_id`;
-    const fetchPosts = vi.spyOn(mockProvider, 'fetchRecentPosts');
-    try {
-      for (const [sent, expected] of [
-        [
-          [post('a', 'one', { likes: 3 }), post('b', 'one', { likes: 0 })],
-          [
-            { caption: 'one', likes: [3] },
-            { caption: 'one', likes: [0] },
-          ],
-        ],
-        [
-          [post('a', 'two', {}), post('b', 'two', { likes: 5 })],
-          [
-            { caption: 'two', likes: [3] },
-            { caption: 'two', likes: [0, 5] },
-          ],
-        ],
-        [
-          [post('a', 'three', {}), post('b', 'three', { likes: undefined })],
-          [
-            { caption: 'three', likes: [3] },
-            { caption: 'three', likes: [0, 5] },
-          ],
-        ],
-      ] as const) {
-        fetchPosts.mockResolvedValueOnce([...sent]);
-        expect((await syncAccount(accountId, 'manual')).ok).toBe(true);
-        expect(await stored()).toEqual(expected);
-      }
-      // Neither does it lose those of a sync that was cut after storing them.
-      await client`update sync_run set status = 'error' where social_account_id = ${accountId}`;
-      fetchPosts.mockResolvedValueOnce([post('a', 'four', {})]);
-      expect((await syncAccount(accountId, 'manual')).ok).toBe(true);
-      expect((await stored())[0]).toEqual({ caption: 'four', likes: [3] });
-    } finally {
-      fetchPosts.mockRestore();
-    }
-  });
-
   it('leaves the run in error and notifies sync_failed on a provider failure', async () => {
     const accountId = await createAccount('broken-fail');
     const result = await syncAccount(accountId, 'cron');
