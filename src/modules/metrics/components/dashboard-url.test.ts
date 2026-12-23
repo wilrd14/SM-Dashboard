@@ -19,13 +19,16 @@ describe('dashboardHref', () => {
 });
 
 describe('exportHref', () => {
-  const range = { from: '2026-12-14', to: '2026-12-20' };
-
   it('keeps the active range and networks', () => {
-    expect(exportHref(range, ['instagram', 'x'])).toBe(
+    expect(exportHref({ range: 7, platforms: ['instagram', 'x'] }, '2026-12-20')).toBe(
       '/api/export/metrics?from=2026-12-14&to=2026-12-20&platforms=instagram,x',
     );
-    expect(exportHref(range, [])).toBe('/api/export/metrics?from=2026-12-14&to=2026-12-20');
+  });
+
+  it('counts the days back from the last one, across months', () => {
+    expect(exportHref({ range: 30, platforms: [] }, '2026-03-10')).toBe(
+      '/api/export/metrics?from=2026-02-09&to=2026-03-10',
+    );
   });
 });
 
