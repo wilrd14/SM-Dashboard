@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: es.appName,
+  title: { default: es.appName, template: `%s · ${es.appName}` },
   description: 'Panel de métricas de redes sociales',
 };
 
@@ -25,7 +25,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // On mobile the fixed bottom bar must not cover what the browser scrolls to on focus.
+      className={`${geistSans.variable} ${geistMono.variable} h-full scroll-pb-20 antialiased md:scroll-pb-0`}
       suppressHydrationWarning
     >
       <head>

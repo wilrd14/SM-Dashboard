@@ -3,7 +3,7 @@
 import { ArrowUpRight, MoreHorizontal, RefreshCw, Trash2, Unplug } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { SocialAccountView } from '@/modules/accounts/types';
 import { formatRelativeTime } from '@/shared/lib/dates';
@@ -61,6 +61,8 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const removedRef = useRef(false);
   const [nowMs, setNowMs] = useState(() => new Date(nowIso).getTime());
 
   const status = mapAccountStatus(account.status, isSyncing);
@@ -99,6 +101,7 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
     setIsDisconnecting(true);
     try {
       const removed = await handleDisconnectAccount(account.id, () => {
+        removedRef.current = true;
         setConfirmOpen(false);
         router.refresh();
       });
@@ -135,7 +138,7 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
           <div className="min-w-0">
             <Link
               href={detailHref}
-              className="block break-words text-sm font-medium leading-5 text-text hover:text-primary focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="touch-area block break-words text-sm font-medium leading-5 text-text hover:text-primary focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               {account.displayName}
             </Link>
@@ -149,6 +152,7 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
+              ref={menuButtonRef}
               type="button"
               variant="ghost"
               size="sm"
@@ -247,6 +251,10 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
         onConfirm={() => {
           void onConfirmDisconnect();
         }}
+        // The menu button is about to go away with the card of a disconnected account.
+        returnFocusTo={() =>
+          removedRef.current ? document.getElementById('main-content') : menuButtonRef.current
+        }
       />
     </article>
   );

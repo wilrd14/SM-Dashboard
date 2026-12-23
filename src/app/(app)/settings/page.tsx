@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { requireUser } from '@/modules/auth/session';
@@ -5,6 +6,8 @@ import { ThemePicker } from '@/modules/settings/components/theme-picker';
 import { TimezonePicker } from '@/modules/settings/components/timezone-picker';
 import { es } from '@/shared/lib/i18n/es';
 import { parseThemePreference } from '@/shared/ui/theme';
+
+export const metadata: Metadata = { title: es.pages.settings.title };
 
 // UTC is the default zone and some runtimes leave it out of the list.
 const TIME_ZONES = ['UTC', ...Intl.supportedValuesOf('timeZone').filter((zone) => zone !== 'UTC')];

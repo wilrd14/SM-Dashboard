@@ -20,6 +20,8 @@ type ConfirmDialogProps = {
   destructive?: boolean;
   loading?: boolean;
   onConfirm: () => void;
+  /** Element that gets the focus on closing: the dialog has no trigger of its own to go back to. */
+  returnFocusTo: () => HTMLElement | null;
 };
 
 export function ConfirmDialog({
@@ -32,10 +34,16 @@ export function ConfirmDialog({
   destructive = false,
   loading = false,
   onConfirm,
+  returnFocusTo,
 }: ConfirmDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocusTo()?.focus({ preventScroll: true });
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

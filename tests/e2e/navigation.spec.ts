@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { createAccount } from './support/database';
 import { expect, test } from './support/fixtures';
 
 /** Checks which entry is marked, in the side menu and in the bottom one (both are in the page). */
@@ -43,4 +44,38 @@ test('the menus mark the visible page when a link is clicked while the page stil
   await expect(page.getByRole('heading', { level: 1, name: 'Cuentas' })).toBeVisible();
   await expectCurrentEntry(page, '/accounts');
   expect(hydrationErrors).toEqual([]);
+});
+
+test('every screen has its own tab title, which never names an account', async ({ page }) => {
+  const account = await createAccount({ displayName: 'Café Luna' });
+  const titles = {
+    '/dashboard': 'Dashboard',
+    '/posts': 'Publicaciones',
+    '/accounts': 'Cuentas',
+    [`/accounts/${account}`]: 'Detalle de cuenta',
+    '/accounts/not-an-id': 'Detalle de cuenta',
+    '/settings': 'Ajustes',
+    '/no-existe': 'Página no encontrada',
+  };
+  for (const [path, title] of Object.entries(titles)) {
+    await page.goto(path);
+    await expect(page).toHaveTitle(`${title} · SM-Dashboard`);
+  }
+});
+
+test('an unknown address answers 404 in Spanish, with the menus and the theme', async ({
+  page,
+  baseURL,
+}) => {
+  await page.context().addCookies([{ name: 'theme', value: 'dark', url: baseURL ?? '' }]);
+  expect((await page.goto('/no-existe'))?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1, name: 'Página no encontrada' })).toBeVisible();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await expect(page.locator('nav a[aria-current="page"]')).toHaveCount(0);
+
+  await page.getByRole('main').getByRole('link', { name: 'Ir al dashboard' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/no-existe');
+  await page.getByRole('link', { name: 'Cuentas' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cuentas' })).toBeVisible();
 });

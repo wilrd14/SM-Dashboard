@@ -13,7 +13,7 @@ export const es = {
   },
   topbar: {
     notifications: 'Notificaciones',
-    userMenu: 'Menú de usuario',
+    userMenu: 'SM, menú de usuario',
     openSettings: 'Ajustes',
     signOut: 'Cerrar sesión',
   },
@@ -98,6 +98,9 @@ export const es = {
     allOk: 'Todas las cuentas están al día.',
     affected: 'Cuentas con avisos:',
     justNow: 'hace un momento',
+  },
+  toasts: {
+    region: 'Avisos',
   },
   actions: {
     cancel: 'Cancelar',
@@ -300,6 +303,12 @@ export const es = {
       saved: 'Preferencias guardadas.',
       saveError: 'No pudimos guardar el cambio. Inténtalo de nuevo.',
       loadError: 'No pudimos cargar tus ajustes.',
+    },
+    notFound: {
+      title: 'Página no encontrada',
+      heading: 'Esta dirección no existe',
+      description: 'Comprueba la dirección o vuelve al dashboard.',
+      action: 'Ir al dashboard',
     },
   },
 } as const;

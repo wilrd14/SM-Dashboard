@@ -13,7 +13,7 @@ export function Topbar({ syncStatus, notifications }: TopbarProps) {
   return (
     <header className="flex h-14 items-center justify-between gap-3 border-b border-border bg-surface px-4 md:px-6">
       <div className="flex min-w-0 items-center gap-3">
-        <p className="truncate text-sm font-medium leading-5 text-text md:hidden">{es.appName}</p>
+        <p className="shrink-0 text-sm font-medium leading-5 text-text md:hidden">{es.appName}</p>
         <div data-slot="sync-status">{syncStatus}</div>
       </div>
       <div className="flex items-center gap-2">
