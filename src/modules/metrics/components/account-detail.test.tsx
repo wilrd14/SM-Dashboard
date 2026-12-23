@@ -173,7 +173,11 @@ describe('AccountDetailCharts', () => {
       <AccountDetailCharts series={series} platform={platform} period="18 dic – 20 dic 2026" />,
     );
     expect(html.includes('Impresiones (estimadas)</button>')).toBe(estimated);
-    expect(html).toContain('Alcance</button>');
+    // 100 + 120 + 140 impressions, in the text summary of the chart.
+    expect(html).toContain(estimated ? 'Impresiones (estimadas): 360.' : 'Impresiones: 360.');
+    for (const label of ['Seguidores', 'Alcance', 'Interacciones']) {
+      expect(html).toContain(`${label}</button>`);
+    }
   });
 
   it('shows the empty period text in every chart without data', () => {

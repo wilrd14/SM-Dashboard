@@ -227,8 +227,14 @@ export const es = {
       engagementsChart: 'Interacciones por día',
       followersSummary: (period: string, latest: string, trend: string) =>
         `Seguidores por día, ${period}. Último valor: ${latest}. Tendencia: ${trend}.`,
-      reachSummary: (period: string, impressions: string, reach: string, trend: string) =>
-        `Impresiones y alcance por día, ${period}. Impresiones: ${impressions}. Alcance: ${reach}. Tendencia de impresiones: ${trend}.`,
+      reachSummary: (
+        period: string,
+        label: string,
+        impressions: string,
+        reach: string,
+        trend: string,
+      ) =>
+        `Impresiones y alcance por día, ${period}. ${label}: ${impressions}. Alcance: ${reach}. Tendencia de impresiones: ${trend}.`,
       engagementsSummary: (period: string, total: string, trend: string) =>
         `Interacciones por día, ${period}. Total: ${total}. Tendencia: ${trend}.`,
       topPosts: 'Mejores publicaciones',

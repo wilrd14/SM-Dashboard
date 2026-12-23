@@ -79,12 +79,13 @@ function AccountChart({
 export function AccountDetailCharts({ series, platform, period }: AccountDetailChartsProps) {
   const color = `var(--platform-${platform})`;
   const values = (key: MetricKey) => series.map((day) => day[key]);
+  const labelOf = (key: MetricKey) =>
+    key === 'impressions' && ESTIMATED_IMPRESSIONS.includes(platform)
+      ? es.metrics.estimatedImpressions
+      : es.metrics[key].label;
   const metricSeries = (key: MetricKey): ChartSeries => ({
     key,
-    label:
-      key === 'impressions' && ESTIMATED_IMPRESSIONS.includes(platform)
-        ? es.metrics.estimatedImpressions
-        : es.metrics[key].label,
+    label: labelOf(key),
     color,
   });
 
@@ -106,6 +107,7 @@ export function AccountDetailCharts({ series, platform, period }: AccountDetailC
           title={copy.reachChart}
           summary={copy.reachSummary(
             period,
+            labelOf('impressions'),
             shown(sumNullable(values('impressions'))),
             shown(sumNullable(values('reach'))),
             trend(values('impressions')),
