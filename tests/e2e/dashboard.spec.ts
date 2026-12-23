@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { addDailyMetrics, createAccount } from './support/database';
-import { expect, runCron, test } from './support/fixtures';
+import { clickToOpen, expect, runCron, test } from './support/fixtures';
 
 // F2 — Review performance (RF-04, RF-05).
 
@@ -109,4 +109,40 @@ test('picking a KPI switches the daily chart, which is also available as a table
   const table = page.getByRole('table', { name: 'Interacciones por día' });
   // Header and one row per day of the range.
   await expect(table.getByRole('row')).toHaveCount(31);
+});
+
+test('networks picked in a row are all kept, and the URL still rules', async ({ page }) => {
+  for (const platform of ['instagram', 'facebook', 'youtube']) await createAccount({ platform });
+  await page.goto('/dashboard?range=7');
+  const option = (name: string) => page.getByRole('menuitemcheckbox', { name });
+  await clickToOpen(page.getByRole('button', { name: /^Redes:/ }), option('Instagram'));
+
+  // Slow answers: every click lands before the URL has changed.
+  await page.route(/\/dashboard\?.*_rsc=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  await option('Instagram').click();
+  await option('Facebook').click();
+  await option('YouTube').click();
+  await option('Facebook').click();
+  await expect(page).toHaveURL('/dashboard?range=7&platforms=instagram,youtube');
+  await page.unroute(/\/dashboard\?.*_rsc=/);
+  await expect(option('Instagram')).toBeChecked();
+  await expect(option('Facebook')).not.toBeChecked();
+  await expect(option('YouTube')).toBeChecked();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('link', { name: '90 días' }).click();
+  await expect(page).toHaveURL('/dashboard?range=90&platforms=instagram,youtube');
+  const filter = page.getByRole('button', { name: /^Redes:/ });
+  await expect(filter).toHaveAccessibleName('Redes: 2 redes');
+  await clickToOpen(filter, option('YouTube'));
+  await option('YouTube').click();
+  await expect(page).toHaveURL('/dashboard?range=90&platforms=instagram');
+  await page.keyboard.press('Escape');
+
+  await page.goBack();
+  await expect(page).toHaveURL('/dashboard?range=90&platforms=instagram,youtube');
+  await expect(filter).toHaveAccessibleName('Redes: 2 redes');
 });

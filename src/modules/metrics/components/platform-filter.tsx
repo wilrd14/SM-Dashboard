@@ -3,7 +3,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useTransition } from 'react';
+import { useOptimistic, useTransition } from 'react';
 
 import { dashboardHref, togglePlatform } from '@/modules/metrics/components/dashboard-url';
 import type { RangeDays } from '@/modules/metrics/types';
@@ -24,15 +24,19 @@ type PlatformFilterProps = {
 export function PlatformFilter({ range, selected, options }: PlatformFilterProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Ahead of the URL while it changes, so the next click adds to this one instead of replacing it.
+  const [chosen, setChosen] = useOptimistic(selected);
   const label =
-    selected.length === 0
+    chosen.length === 0
       ? es.pages.dashboard.allPlatforms
-      : es.pages.dashboard.somePlatforms(selected.length);
+      : es.pages.dashboard.somePlatforms(chosen.length);
 
   const toggle = (platform: Platform) =>
-    startTransition(() =>
-      router.push(dashboardHref({ range, platforms: togglePlatform(selected, platform) })),
-    );
+    startTransition(() => {
+      const platforms = togglePlatform(chosen, platform);
+      setChosen(platforms);
+      router.push(dashboardHref({ range, platforms }));
+    });
 
   return (
     <DropdownMenu.Root>
@@ -53,7 +57,7 @@ export function PlatformFilter({ range, selected, options }: PlatformFilterProps
           {options.map((platform) => (
             <DropdownMenu.CheckboxItem
               key={platform}
-              checked={selected.includes(platform)}
+              checked={chosen.includes(platform)}
               // Keep the menu open so several networks can be picked in a row.
               onSelect={(event) => event.preventDefault()}
               onCheckedChange={() => toggle(platform)}
