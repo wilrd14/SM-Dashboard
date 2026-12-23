@@ -16,7 +16,6 @@ const TOKENS = [
   '--color-warning',
   '--color-danger',
   '--color-focus',
-  '--color-chart-muted',
   '--color-overlay',
   '--platform-instagram',
   '--platform-facebook',

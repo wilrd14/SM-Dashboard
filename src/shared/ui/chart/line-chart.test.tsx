@@ -9,7 +9,7 @@ import {
   type ChartDatum,
 } from '@/shared/ui/chart/line-chart';
 
-// Recharts draws nothing without a measured size, so the area prints the props it gets.
+// Recharts draws nothing without a measured size, so the line and the area print the props they get.
 vi.mock('recharts', () => {
   const Children = ({ children }: { children?: ReactNode }) => children;
   const Nothing = () => null;
@@ -20,7 +20,9 @@ vi.mock('recharts', () => {
     XAxis: Nothing,
     YAxis: Nothing,
     Tooltip: Nothing,
-    Line: Nothing,
+    Line: ({ stroke, strokeWidth, strokeDasharray }: Record<string, string>) => (
+      <path data-line stroke={stroke} strokeWidth={strokeWidth} strokeDasharray={strokeDasharray} />
+    ),
     Area: ({ fill, fillOpacity }: { fill: string; fillOpacity: number }) => (
       <path data-area fill={fill} fillOpacity={fillOpacity} />
     ),
@@ -32,14 +34,14 @@ const series = [
   { key: 'x', label: 'X', color: 'var(--platform-x)' },
 ];
 
-function render(data: ChartDatum[]) {
+function render(data: ChartDatum[], shown = series) {
   return renderToStaticMarkup(
     <LineChart
       title="Impresiones por día"
       summary="Impresiones por día. Tendencia: sube."
       data={data}
       xKey="date"
-      series={series}
+      series={shown}
       highlighted="x"
       onHighlight={() => undefined}
       formatX={(value) => value}
@@ -74,6 +76,26 @@ describe('LineChart', () => {
     expect(render(data)).toMatch(
       /<path data-area[^>]* fill="var\(--platform-x\)" fill-opacity="0.08"/,
     );
+  });
+
+  it('draws the other networks as thin solid lines in their own color', () => {
+    const html = render(data);
+    expect(html).toContain(
+      '<path data-line="true" stroke="var(--platform-instagram)" stroke-width="1.5"></path>',
+    );
+    expect(html).not.toContain('linear-gradient');
+  });
+
+  it('dashes the line and the legend of a series with the color of the highlighted one', () => {
+    const html = render(
+      data,
+      series.map((item) => ({ ...item, color: 'var(--platform-x)' })),
+    );
+    expect(html).toMatch(/<path data-line[^>]*stroke-dasharray=/);
+    expect(html).toMatch(
+      /aria-pressed="false"[^>]*><span[^>]*linear-gradient[^>]*><\/span>Instagram</,
+    );
+    expect(html).toMatch(/aria-pressed="true"[^>]*><span(?![^>]*linear-gradient)[^>]*><\/span>X</);
   });
 
   it('shows the empty text when no series has values', () => {
