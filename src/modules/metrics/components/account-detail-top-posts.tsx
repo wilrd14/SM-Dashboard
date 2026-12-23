@@ -1,7 +1,6 @@
 import { ExternalLink, ImageOff, Newspaper } from 'lucide-react';
 
 import {
-  cssImageUrl,
   formatPostDate,
   formatPostDateTime,
   safeExternalUrl,
@@ -11,6 +10,7 @@ import type { PostWithMetrics } from '@/modules/metrics/posts-repository';
 import { es } from '@/shared/lib/i18n/es';
 import { EmptyState } from '@/shared/ui/empty-state';
 import type { Platform } from '@/shared/ui/platform-icon';
+import { RemoteImage } from '@/shared/ui/remote-image';
 
 type AccountDetailTopPostsProps = {
   posts: PostWithMetrics[];
@@ -21,25 +21,21 @@ type AccountDetailTopPostsProps = {
 const copy = es.pages.accountDetail;
 
 function Thumbnail({ url }: { url: string | null }) {
-  const safe = safeExternalUrl(url);
-  if (safe) {
-    return (
-      <span
-        role="img"
-        aria-label={copy.thumbnail}
-        className="size-16 shrink-0 rounded-control bg-surface-2 bg-cover bg-center"
-        style={{ backgroundImage: cssImageUrl(safe) }}
-      />
-    );
-  }
   return (
-    <span
-      data-thumbnail="placeholder"
-      aria-hidden
-      className="flex size-16 shrink-0 items-center justify-center rounded-control bg-surface-2 text-text-muted"
-    >
-      <ImageOff className="size-4" strokeWidth={1.5} />
-    </span>
+    <RemoteImage
+      src={safeExternalUrl(url)}
+      alt={copy.thumbnail}
+      className="size-16 shrink-0 rounded-control bg-surface-2 object-cover"
+      fallback={
+        <span
+          data-thumbnail="placeholder"
+          aria-hidden
+          className="flex size-16 shrink-0 items-center justify-center rounded-control bg-surface-2 text-text-muted"
+        >
+          <ImageOff className="size-4" strokeWidth={1.5} />
+        </span>
+      }
+    />
   );
 }
 
