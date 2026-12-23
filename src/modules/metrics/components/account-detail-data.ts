@@ -27,11 +27,6 @@ export function initialsOf(name: string): string {
   return initials || '?';
 }
 
-/** A CSS `url()` value that cannot break out of the quoted string. */
-export function cssImageUrl(url: string): string {
-  return `url("${url.replace(/["\\\n\r]/g, (char) => encodeURIComponent(char))}")`;
-}
-
 const LOCALE = 'es-ES';
 const noDot = (text: string) => text.replace(/\./g, '');
 

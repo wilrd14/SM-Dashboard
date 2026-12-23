@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { PlatformIcon } from '@/shared/ui/platform-icon';
+import { RemoteImage } from '@/shared/ui/remote-image';
 import { StatusBadge } from '@/shared/ui/status-badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
@@ -37,29 +38,20 @@ type AccountCardProps = {
 };
 
 function AccountAvatar({ name, avatarUrl }: { name: string; avatarUrl: string | null }) {
-  const [failed, setFailed] = useState(false);
-
-  if (avatarUrl && !failed) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- Remote social avatars come from arbitrary network CDNs.
-      <img
-        src={avatarUrl}
-        alt={name}
-        width={40}
-        height={40}
-        onError={() => setFailed(true)}
-        className="size-10 shrink-0 rounded-avatar border border-border object-cover"
-      />
-    );
-  }
-
   return (
-    <span
-      aria-hidden
-      className="flex size-10 shrink-0 items-center justify-center rounded-avatar border border-border bg-surface-2 text-xs font-medium text-text-muted"
-    >
-      {getAccountInitials(name)}
-    </span>
+    <RemoteImage
+      src={avatarUrl}
+      alt={name}
+      className="size-10 shrink-0 rounded-avatar border border-border object-cover"
+      fallback={
+        <span
+          aria-hidden
+          className="flex size-10 shrink-0 items-center justify-center rounded-avatar border border-border bg-surface-2 text-xs font-medium text-text-muted"
+        >
+          {getAccountInitials(name)}
+        </span>
+      }
+    />
   );
 }
 
@@ -147,9 +139,9 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
             >
               {account.displayName}
             </Link>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-4 text-text-muted">
+            <div className="mt-0.5 flex min-w-0 items-start gap-1.5 text-xs leading-4 text-text-muted">
               <PlatformIcon platform={account.platform} className="shrink-0" />
-              <span className="truncate">@{account.handle}</span>
+              <span className="min-w-0 break-words">@{account.handle}</span>
             </div>
           </div>
         </div>

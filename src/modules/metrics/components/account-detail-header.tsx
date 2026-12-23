@@ -1,15 +1,12 @@
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 
-import {
-  cssImageUrl,
-  initialsOf,
-  safeExternalUrl,
-} from '@/modules/metrics/components/account-detail-data';
+import { initialsOf, safeExternalUrl } from '@/modules/metrics/components/account-detail-data';
 import type { AccountSummaryWithRate } from '@/modules/metrics/types';
 import { formatRelativeTime } from '@/shared/lib/dates';
 import { es } from '@/shared/lib/i18n/es';
 import { PlatformIcon } from '@/shared/ui/platform-icon';
+import { RemoteImage } from '@/shared/ui/remote-image';
 import { StatusBadge, type AccountStatus } from '@/shared/ui/status-badge';
 
 type AccountDetailHeaderProps = {
@@ -25,26 +22,22 @@ const BADGE_STATUS: Record<AccountSummaryWithRate['status'], AccountStatus> = {
 };
 
 function Avatar({ account }: { account: AccountSummaryWithRate }) {
-  const url = safeExternalUrl(account.avatarUrl);
   const label = es.pages.accountDetail.avatar(account.displayName);
-  if (url) {
-    return (
-      <span
-        role="img"
-        aria-label={label}
-        className="size-12 shrink-0 rounded-avatar bg-surface-2 bg-cover bg-center"
-        style={{ backgroundImage: cssImageUrl(url) }}
-      />
-    );
-  }
   return (
-    <span
-      role="img"
-      aria-label={label}
-      className="flex size-12 shrink-0 items-center justify-center rounded-avatar bg-surface-2 text-sm leading-5 font-medium text-text-muted"
-    >
-      <span aria-hidden>{initialsOf(account.displayName)}</span>
-    </span>
+    <RemoteImage
+      src={safeExternalUrl(account.avatarUrl)}
+      alt={label}
+      className="size-12 shrink-0 rounded-avatar bg-surface-2 object-cover"
+      fallback={
+        <span
+          role="img"
+          aria-label={label}
+          className="flex size-12 shrink-0 items-center justify-center rounded-avatar bg-surface-2 text-sm leading-5 font-medium text-text-muted"
+        >
+          <span aria-hidden>{initialsOf(account.displayName)}</span>
+        </span>
+      }
+    />
   );
 }
 

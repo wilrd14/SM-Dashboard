@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   isIsolatedDay,
@@ -7,6 +8,24 @@ import {
   seriesToFade,
   type ChartDatum,
 } from '@/shared/ui/chart/line-chart';
+
+// Recharts draws nothing without a measured size, so the area prints the props it gets.
+vi.mock('recharts', () => {
+  const Children = ({ children }: { children?: ReactNode }) => children;
+  const Nothing = () => null;
+  return {
+    ResponsiveContainer: Children,
+    ComposedChart: Children,
+    CartesianGrid: Nothing,
+    XAxis: Nothing,
+    YAxis: Nothing,
+    Tooltip: Nothing,
+    Line: Nothing,
+    Area: ({ fill, fillOpacity }: { fill: string; fillOpacity: number }) => (
+      <path data-area fill={fill} fillOpacity={fillOpacity} />
+    ),
+  };
+});
 
 const series = [
   { key: 'instagram', label: 'Instagram', color: 'var(--platform-instagram)' },
@@ -49,6 +68,12 @@ describe('LineChart', () => {
     const html = render(data);
     expect(html).toMatch(/aria-pressed="true"[^>]*>.*?X<\/button>/);
     expect(html).toMatch(/aria-pressed="false"[^>]*>.*?Instagram<\/button>/);
+  });
+
+  it('tints the area under the highlighted series with its color token', () => {
+    expect(render(data)).toMatch(
+      /<path data-area[^>]* fill="var\(--platform-x\)" fill-opacity="0.08"/,
+    );
   });
 
   it('shows the empty text when no series has values', () => {
