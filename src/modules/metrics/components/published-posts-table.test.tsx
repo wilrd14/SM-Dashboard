@@ -48,6 +48,39 @@ describe('PublishedPostsTable', () => {
     expect(html).toContain('role="group" aria-label="Publicaciones" tabindex="0"');
   });
 
+  it('names each date link with the date it shows', () => {
+    const html = renderToStaticMarkup(
+      <PublishedPostsTable data={data} accounts={[]} timeZone="UTC" />,
+    );
+    expect(html).toMatch(/aria-label="Publicado el 19 dic 2026"[^>]*>19 dic 2026</);
+  });
+
+  it('aligns the rate header with its values, on the right', () => {
+    const html = renderToStaticMarkup(
+      <PublishedPostsTable data={data} accounts={[]} timeZone="UTC" />,
+    );
+    const headers = [...html.matchAll(/<th [^>]*>/g)].map(([tag]) => tag.includes('text-right'));
+    expect(headers).toEqual([false, false, false, true, true, true]);
+  });
+
+  it('gives no address to a page button that leads nowhere', () => {
+    const buttons = (page: number) => {
+      const html = renderToStaticMarkup(
+        <PublishedPostsTable data={{ ...data, page }} accounts={[]} timeZone="UTC" />,
+      );
+      return ['Página anterior', 'Página siguiente'].map(
+        (name) => html.match(new RegExp(`<[^>]*aria-label="${name}"[^>]*>`))?.[0] ?? '',
+      );
+    };
+    const [previous, next] = buttons(2);
+    expect(previous).toContain('page=1"');
+    expect(previous).not.toContain('aria-disabled');
+    expect(next).toMatch(/^<span role="link" aria-disabled="true"/);
+    expect(next).not.toContain('href');
+    expect(buttons(1)[0]).not.toContain('href');
+    expect(buttons(1)[1]).toContain('page=2"');
+  });
+
   it('renders an empty state without a table', () => {
     const html = renderToStaticMarkup(
       <PublishedPostsTable

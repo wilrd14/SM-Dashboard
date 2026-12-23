@@ -1,9 +1,17 @@
-import { ChevronLeft, ChevronRight, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 
 import type { AccountSummaryWithRate, PublishedPostsData } from '@/modules/metrics/types';
 import { es } from '@/shared/lib/i18n/es';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { cn } from '@/shared/ui/cn';
 import { PlatformIcon } from '@/shared/ui/platform-icon';
 import { TableScroll } from '@/shared/ui/table-scroll';
 
@@ -35,18 +43,20 @@ function SortLink({
   ariaLabel,
   by,
   data,
+  className,
 }: {
   label: string;
   ariaLabel: string;
   by: 'date' | 'rate';
   data: PublishedPostsData;
+  className: string;
 }) {
   const active = data.sort.by === by;
   const direction = active && data.sort.direction === 'desc' ? 'asc' : 'desc';
   const Icon = active ? (data.sort.direction === 'desc' ? ArrowDown : ArrowUp) : ArrowUpDown;
   const ariaSort = active ? (data.sort.direction === 'desc' ? 'descending' : 'ascending') : 'none';
   return (
-    <th scope="col" aria-sort={ariaSort} className="px-4 py-3 text-left font-medium">
+    <th scope="col" aria-sort={ariaSort} className={cn('px-4 py-3 font-medium', className)}>
       <Link
         aria-label={ariaLabel}
         className="inline-flex min-h-11 items-center gap-1 rounded-control focus-visible:outline-2 focus-visible:outline-focus"
@@ -59,6 +69,27 @@ function SortLink({
   );
 }
 
+/** Previous or next page; without `href` it is announced as disabled and takes no focus. */
+function PageLink({ label, icon: Icon, href }: { label: string; icon: LucideIcon; href?: string }) {
+  const className =
+    'inline-flex size-11 items-center justify-center rounded-control border border-border focus-visible:outline-2 focus-visible:outline-focus';
+  const icon = <Icon aria-hidden className="size-[18px]" strokeWidth={1.5} />;
+  return href ? (
+    <Link aria-label={label} className={className} href={href}>
+      {icon}
+    </Link>
+  ) : (
+    <span
+      role="link"
+      aria-disabled="true"
+      aria-label={label}
+      className={cn(className, 'opacity-40')}
+    >
+      {icon}
+    </span>
+  );
+}
+
 export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
   const post = es.pages.posts;
   const hasActiveFilters = data.platforms.length > 0 || Boolean(data.accountId);
@@ -68,6 +99,12 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
     value === null
       ? post.unavailable
       : `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(value * 100)} %`;
+  const dateFormat = new Intl.DateTimeFormat('es-ES', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone,
+  });
   return (
     <div className="flex flex-col gap-4">
       <form
@@ -152,7 +189,13 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
             <table className="w-full min-w-[820px] border-collapse text-sm text-text">
               <thead className="border-b border-border bg-surface-2">
                 <tr>
-                  <SortLink label={post.date} ariaLabel={post.sortByDate} by="date" data={data} />
+                  <SortLink
+                    label={post.date}
+                    ariaLabel={post.sortByDate}
+                    by="date"
+                    data={data}
+                    className="text-left"
+                  />
                   <th scope="col" className="px-4 py-3 text-left font-medium">
                     {post.account}
                   </th>
@@ -165,7 +208,13 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
                   <th scope="col" className="px-4 py-3 text-right font-medium">
                     {post.engagements}
                   </th>
-                  <SortLink label={post.rate} ariaLabel={post.sortByRate} by="rate" data={data} />
+                  <SortLink
+                    label={post.rate}
+                    ariaLabel={post.sortByRate}
+                    by="rate"
+                    data={data}
+                    className="text-right"
+                  />
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -174,19 +223,12 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
                     <td className="whitespace-nowrap px-4 py-4">
                       <Link
                         className="rounded-control focus-visible:outline-2 focus-visible:outline-focus"
-                        aria-label={post.publishedAt(
-                          new Intl.DateTimeFormat('es-ES', { timeZone }).format(item.publishedAt),
-                        )}
+                        aria-label={post.publishedAt(dateFormat.format(item.publishedAt))}
                         href={item.permalink}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {new Intl.DateTimeFormat('es-ES', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                          timeZone,
-                        }).format(item.publishedAt)}
+                        {dateFormat.format(item.publishedAt)}
                       </Link>
                     </td>
                     <td className="px-4 py-4">
@@ -224,22 +266,18 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
           <nav aria-label={post.title} className="flex items-center justify-between gap-3">
             <span className="text-sm text-text-muted">{post.page(data.page, data.pageCount)}</span>
             <div className="flex gap-2">
-              <Link
-                aria-label={post.previous}
-                aria-disabled={data.page <= 1}
-                className="inline-flex size-11 items-center justify-center rounded-control border border-border focus-visible:outline-2 focus-visible:outline-focus aria-disabled:pointer-events-none aria-disabled:opacity-40"
-                href={postsUrl(data, { page: Math.max(1, data.page - 1) })}
-              >
-                <ChevronLeft aria-hidden className="size-[18px]" strokeWidth={1.5} />
-              </Link>
-              <Link
-                aria-label={post.next}
-                aria-disabled={data.page >= data.pageCount}
-                className="inline-flex size-11 items-center justify-center rounded-control border border-border focus-visible:outline-2 focus-visible:outline-focus aria-disabled:pointer-events-none aria-disabled:opacity-40"
-                href={postsUrl(data, { page: Math.min(data.pageCount, data.page + 1) })}
-              >
-                <ChevronRight aria-hidden className="size-[18px]" strokeWidth={1.5} />
-              </Link>
+              <PageLink
+                label={post.previous}
+                icon={ChevronLeft}
+                href={data.page > 1 ? postsUrl(data, { page: data.page - 1 }) : undefined}
+              />
+              <PageLink
+                label={post.next}
+                icon={ChevronRight}
+                href={
+                  data.page < data.pageCount ? postsUrl(data, { page: data.page + 1 }) : undefined
+                }
+              />
             </div>
           </nav>
         </>
