@@ -208,7 +208,13 @@ export async function startSyncRun(
     const replacedFrom = await failedSince(tx, accountId);
     const [row] = await tx
       .insert(syncRun)
-      .values({ socialAccountId: accountId, trigger, status: 'running' })
+      .values({
+        socialAccountId: accountId,
+        trigger,
+        status: 'running',
+        // `now()` is from before the wait for the lock, so runs could be dated out of order.
+        startedAt: sql`clock_timestamp()`,
+      })
       .returning({ id: syncRun.id });
     if (!row) {
       throw new Error('Sync run insert returned no row');

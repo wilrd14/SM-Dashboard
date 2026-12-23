@@ -8,6 +8,7 @@ vi.mock('@/modules/metrics/write-repository', async (importOriginal) => {
   return { ...original, finishSyncRun: vi.fn(original.finishSyncRun) };
 });
 
+const { db } = await import('@/db/client');
 const { encryptSecret } = await import('@/shared/lib/crypto');
 const { getTokensForAccount, setNeedsReauth } = await import('@/modules/accounts/repository');
 const { encryptTokens } = await import('@/modules/accounts/service');
@@ -41,6 +42,13 @@ async function reconnect() {
   await client`update social_account set status = 'active', token_expires_at = null,
     access_token_enc = ${encryptSecret(NEW_TOKEN)} where id = ${accountId}`;
   return syncAccount(accountId, 'connect');
+}
+
+async function snapshotIds() {
+  const rows = await client<{ id: string }[]>`select s.id from post_metric_snapshot s
+    join external_post p on p.id = s.external_post_id
+    where p.social_account_id = ${accountId}`;
+  return rows.map((row) => row.id);
 }
 
 async function state() {
@@ -141,13 +149,42 @@ describe('reconnecting an account while an older run is open', () => {
     ]);
   });
 
+  it('keeps its snapshots when its transaction began before the run it replaces', async () => {
+    const [locking, fetching] = [gate(), gate()];
+    // The transaction that opens the reconnection has begun, but has not locked the account yet.
+    const transaction = db.transaction.bind(db);
+    vi.spyOn(db, 'transaction').mockImplementationOnce((action, config) =>
+      transaction(async (tx) => {
+        await locking.wait();
+        return action(tx);
+      }, config),
+    );
+    const reconnection = reconnect();
+    await locking.reached;
+    const fetchDaily = mockProvider.fetchDailyMetrics.bind(mockProvider);
+    vi.spyOn(mockProvider, 'fetchDailyMetrics').mockImplementationOnce(async (...args) => {
+      await fetching.wait();
+      return fetchDaily(...args);
+    });
+    const replaced = syncAccount(accountId, 'cron');
+    await fetching.reached;
+    locking.open();
+    expect(await reconnection).toEqual({ ok: true, data: { runId: expect.any(String) } });
+    fetching.open();
+    expect(await replaced).toMatchObject({ ok: true, data: { skipped: true } });
+    const stored = await snapshotIds();
+    expect(stored).toHaveLength(5);
+
+    await syncAccount(accountId, 'manual');
+    expect(await snapshotIds()).toEqual(expect.arrayContaining(stored));
+    expect((await syncRuns(accountId)).map((run) => run.status)).toEqual([
+      'error',
+      'success',
+      'success',
+    ]);
+  });
+
   describe('after a finished sync and another one cut once it had stored its snapshots', () => {
-    const snapshotIds = async () => {
-      const rows = await client<{ id: string }[]>`select s.id from post_metric_snapshot s
-        join external_post p on p.id = s.external_post_id
-        where p.social_account_id = ${accountId}`;
-      return rows.map((row) => row.id);
-    };
     const failingSync = async () => {
       vi.spyOn(mockProvider, 'fetchDailyMetrics').mockRejectedValueOnce(new Error('offline'));
       expect((await syncAccount(accountId, 'manual')).ok).toBe(false);
