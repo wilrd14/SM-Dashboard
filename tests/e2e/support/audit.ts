@@ -48,16 +48,20 @@ export async function audit(
     await beforeEach?.();
     const where = `${state} at ${width} px`;
 
+    // Polled: the chart takes a moment to follow a resize.
+    const overflow = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+    await expect.soft
+      .poll(overflow, `${where}: sideways scroll of the document`)
+      .toBeLessThanOrEqual(0);
+
     const path = testInfo.outputPath(`${state}-${width}.png`);
     // The Next.js development badge is not part of the app.
     // Hiding the caret would edit the inputs, which React reports as a hydration error.
     const style = 'nextjs-portal { display: none }';
     await page.screenshot({ path, fullPage: true, caret: 'initial', style });
-
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect.soft(overflow, `${where}: sideways scroll of the document`).toBeLessThanOrEqual(0);
 
     const { violations } = await new AxeBuilder({ page }).exclude('nextjs-portal').analyze();
     const found = violations
@@ -73,7 +77,7 @@ export async function audit(
 }
 
 /** Six networks in every state an account can have, with a month of posts and unread alerts. */
-export async function seedDemoData(): Promise<{ healthy: string; withoutData: string }> {
+export async function seedDemoData(): Promise<{ healthy: string }> {
   const names = {
     instagram: 'Café Luna',
     facebook: 'Café Luna Santo Domingo y Santiago de los Caballeros',
@@ -109,7 +113,7 @@ export async function seedDemoData(): Promise<{ healthy: string; withoutData: st
       })),
     );
   }
-  const { instagram: healthy = '', linkedin: withoutData = '', facebook = '', x = '' } = ids;
+  const { instagram: healthy = '', facebook = '', x = '' } = ids;
   await sql`update social_account set status = 'needs_reauth' where id = ${facebook}`;
   await sql`update social_account set status = 'error' where id = ${x}`;
   await sql`update social_account set last_manual_sync_at = now() where id = ${healthy}`;
@@ -122,7 +126,7 @@ export async function seedDemoData(): Promise<{ healthy: string; withoutData: st
     select user_id, 'sync_failed'::notification_type,
            'No se pudieron sincronizar las métricas de luna.x (X).', '/accounts', now()
     from social_account where id = ${x}`;
-  return { healthy, withoutData };
+  return { healthy };
 }
 
 /** Presses Tab until `target` has the focus, which must be visible. Never goes backwards. */

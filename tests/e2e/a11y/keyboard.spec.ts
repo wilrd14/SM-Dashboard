@@ -19,22 +19,28 @@ async function pressUntil(page: Page, key: string, done: () => Promise<void>): P
   }).toPass();
 }
 
-test('dashboard: skip link, range, networks, KPI strip, legend and table', async ({ page }) => {
+test('dashboard: skip link, range, networks, KPI strip, legend and table', async ({
+  page,
+  browserName,
+}) => {
   await seedDemoData();
   await page.goto('/dashboard');
   await expect(chart(page, 'Impresiones')).toBeVisible();
 
-  await tabTo(page, page.getByRole('link', { name: 'Saltar al contenido' }), 1);
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#main-content')).toBeFocused();
+  // Playwright's WebKit on Windows never stops at links, whatever the page does.
+  if (browserName !== 'webkit') {
+    await tabTo(page, page.getByRole('link', { name: 'Saltar al contenido' }), 1);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main-content')).toBeFocused();
 
-  await tabTo(page, page.getByRole('link', { name: '7 días' }), 1);
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: 'Últimos 7 días' })).toBeVisible();
+    await tabTo(page, page.getByRole('link', { name: '7 días' }), 1);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Últimos 7 días' })).toBeVisible();
+  }
 
   const filter = page.getByRole('button', { name: /^Redes:/ });
   const menu = page.getByRole('menu');
-  await tabTo(page, filter, 3);
+  await tabTo(page, filter, 4);
   await pressUntil(page, 'Enter', () => expect(menu).toBeVisible({ timeout: 2_000 }));
   const youtube = page.getByRole('menuitemcheckbox', { name: 'YouTube' });
   await page.keyboard.press('ArrowDown');
@@ -105,6 +111,8 @@ test('disconnect dialog: opens, traps the focus, closes with Escape and confirms
   await expect(dialog).toHaveCount(0);
   await expect(card).toBeVisible();
 
+  // Starts again from the top: closing the dialog loses the focus (see the next test).
+  await page.reload();
   await tabTo(page, actions, 40);
   await openDisconnectDialog(page);
   await tabTo(page, confirm, 1);
