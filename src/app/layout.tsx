@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: es.appName,
+  title: { default: es.appName, template: `%s · ${es.appName}` },
   description: 'Panel de métricas de redes sociales',
 };
 

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Download, Plug } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -17,6 +18,8 @@ import { getDashboard } from '@/modules/metrics/service';
 import { es } from '@/shared/lib/i18n/es';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
+
+export const metadata: Metadata = { title: es.pages.dashboard.title };
 
 type DashboardPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

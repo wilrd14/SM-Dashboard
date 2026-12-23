@@ -293,5 +293,11 @@ export const es = {
       saveError: 'No pudimos guardar el cambio. Inténtalo de nuevo.',
       loadError: 'No pudimos cargar tus ajustes.',
     },
+    notFound: {
+      title: 'Página no encontrada',
+      heading: 'Esta dirección no existe',
+      description: 'Comprueba la dirección o vuelve al dashboard.',
+      action: 'Ir al dashboard',
+    },
   },
 } as const;
