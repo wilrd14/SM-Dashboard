@@ -65,7 +65,7 @@ async function storeSnapshots(
   posts: PostToStore[],
   ids: Map<string, string>,
   capturedAt: Date,
-): Promise<Date[]> {
+): Promise<void> {
   const snapshots = posts.flatMap((post) => {
     const externalPostId = ids.get(post.externalId);
     const { metrics } = post;
@@ -89,50 +89,41 @@ async function storeSnapshots(
     ];
   });
   if (snapshots.length === 0) {
-    return [];
+    return;
   }
-  let removed: { capturedAt: Date }[] = [];
   if (run.replacedFrom) {
     const replaced = snapshots.map((snapshot) => snapshot.externalPostId);
-    removed = await tx
+    await tx
       .delete(postMetricSnapshot)
       .where(
         and(
           inArray(postMetricSnapshot.externalPostId, replaced),
           gte(postMetricSnapshot.createdAt, run.replacedFrom),
         ),
-      )
-      .returning({ capturedAt: postMetricSnapshot.capturedAt });
+      );
   }
   await tx.insert(postMetricSnapshot).values(snapshots);
-  return removed.map((snapshot) => snapshot.capturedAt);
 }
 
 /**
- * Sets the impressions of every day since `from` to what the total of each post grew that day: its
- * highest total of the day minus the highest one of the earlier days. A post without an earlier one
- * counts whole if it was published after the last successful sync of an earlier day, else not at
- * all. Works from the snapshots alone, so repeating it replaces the days instead of adding to them.
+ * Sets the impressions of each day to what its posts went over their highest total of the earlier
+ * days: one that drops and recovers brings no new views. A post without an earlier total counts
+ * whole if it was published after the last successful sync of an earlier day, else not at all.
+ * Always redoes every day, because a replaced snapshot or a new time zone changes past ones too.
  */
-async function estimateImpressions(tx: Transaction, accountId: string, from: Date): Promise<void> {
+async function estimateImpressions(tx: Transaction, accountId: string): Promise<void> {
   const timeZone = sql`(select ${user.timezone} from ${user}
     join ${socialAccount} on ${socialAccount.userId} = ${user.id}
     where ${socialAccount.id} = ${accountId})`;
   // Same day as the metrics the networks give: the user's, but never after the one in UTC.
   const dayOf = (at: SQL | AnyPgColumn) =>
     sql`least((${at} at time zone ${timeZone})::date, (${at} at time zone 'UTC')::date)`;
-  const firstDay = dayOf(sql`${from.toISOString()}::timestamptz`);
   const total = sql`coalesce(${postMetricSnapshot.impressions}, ${postMetricSnapshot.views})`;
 
   await tx
     .update(accountMetricDaily)
     .set({ impressions: null })
-    .where(
-      and(
-        eq(accountMetricDaily.socialAccountId, accountId),
-        sql`${accountMetricDaily.date} >= ${firstDay}`,
-      ),
-    );
+    .where(eq(accountMetricDaily.socialAccountId, accountId));
   await tx.execute(sql`
     with day_total as (
       select ${externalPost.id} as post_id,
@@ -151,11 +142,11 @@ async function estimateImpressions(tx: Transaction, accountId: string, from: Dat
     insert into ${accountMetricDaily} (social_account_id, date, impressions)
     select ${accountId}::uuid, day, sum(greatest(total - coalesce(previous, 0), 0))
     from growth
-    where day >= ${firstDay} and (previous is not null or published_at > (
+    where previous is not null or published_at > (
       select max(${syncRun.startedAt}) from ${syncRun}
       where ${syncRun.socialAccountId} = ${accountId} and ${syncRun.status} = 'success'
         and ${dayOf(syncRun.startedAt)} < growth.day
-    ))
+    )
     group by day
     on conflict (social_account_id, date)
     do update set impressions = excluded.impressions, updated_at = now()`);
@@ -165,7 +156,7 @@ async function estimateImpressions(tx: Transaction, accountId: string, from: Dat
  * Upserts posts by `(account, external_id)` and adds one snapshot at `capturedAt` per
  * post with metrics (snapshots are a history, so each run adds one, in place of the ones
  * stored by the runs that failed since the last successful one). With `estimate`, for the networks
- * without daily impressions, it also works them out for today and the days whose snapshots it replaced.
+ * without daily impressions, it also works them out from the snapshots.
  */
 export async function upsertPostsWithSnapshots(
   accountId: string,
@@ -205,10 +196,9 @@ export async function upsertPostsWithSnapshots(
       })
       .returning({ id: externalPost.id, externalId: externalPost.externalId });
     const ids = new Map(stored.map((row) => [row.externalId, row.id]));
-    const removed = await storeSnapshots(tx, run, posts, ids, capturedAt);
+    await storeSnapshots(tx, run, posts, ids, capturedAt);
     if (estimate) {
-      const first = Math.min(...[capturedAt, ...removed].map((at) => at.getTime()));
-      await estimateImpressions(tx, accountId, new Date(first));
+      await estimateImpressions(tx, accountId);
     }
   });
 }

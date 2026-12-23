@@ -181,6 +181,22 @@ it('does not count twice a total that goes down within a day', async () => {
   expect(await impressions()).toEqual({ '2026-12-10': null, '2026-12-11': 50, '2026-12-12': 5 });
 });
 
+it.each([
+  ['America/Santo_Domingo', 'Asia/Tokyo', '2026-12-11T03:00:00Z', '2026-12-11T10:00:00Z'],
+  ['Asia/Tokyo', 'America/Santo_Domingo', '2026-12-11T02:00:00Z', '2026-12-11T15:00:00Z'],
+])('adds up the same after moving from %s to %s', async (from, to, third, fourth) => {
+  const setTimeZone = (timeZone: string) =>
+    client`update "user" set timezone = ${timeZone} where id = ${USER}`;
+  await setTimeZone(from);
+  await syncAt('2026-12-09T15:00:00Z', [{ id: 'a', views: 100 }]);
+  await syncAt('2026-12-10T15:00:00Z', [{ id: 'a', views: 110 }]);
+  await syncAt(third, [{ id: 'a', views: 130 }]);
+  await setTimeZone(to);
+  await syncAt(fourth, [{ id: 'a', views: 140 }]);
+  const days = Object.values(await impressions());
+  expect(days.reduce<number>((sum, value) => sum + (value ?? 0), 0)).toBe(40);
+});
+
 it('splits the days at midnight in Santo Domingo', async () => {
   await syncAt('2026-12-10T15:00:00Z', [{ id: 'a', views: 100 }]);
   // 23:30 of the 11th and 00:30 of the 12th for the user; both are the 12th in UTC.
