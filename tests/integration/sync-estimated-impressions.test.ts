@@ -247,6 +247,17 @@ it('leaves the official figure of the other networks alone', async () => {
   });
 });
 
+it('leaves the other accounts alone', async () => {
+  const other = await createAccount(USER, 'ajena');
+  await client`
+    insert into account_metric_daily (social_account_id, date, impressions)
+    values (${other}, '2026-12-10', 7)`;
+  await syncAt('2026-12-10T15:00:00Z', [{ id: 'a', views: 100 }]);
+  const rows = await client<{ impressions: number | null }[]>`
+    select impressions::int from account_metric_daily where social_account_id = ${other}`;
+  expect(rows).toEqual([{ impressions: 7 }]);
+});
+
 it('gives the account no engagement rate, as before', async () => {
   const day = 86_400_000;
   const at = (daysBack: number) => new Date(Date.now() - daysBack * day).toISOString();
