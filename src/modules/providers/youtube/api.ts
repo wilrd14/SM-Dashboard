@@ -12,7 +12,7 @@ export const NO_CHANNEL = 'The Google account has no YouTube channel';
 const LIMIT_REASON =
   /\breason:(quotaExceeded|[a-zA-Z]*[lL]imitExceeded(Unreg)?|RATE_LIMIT_EXCEEDED)\b/;
 const PROJECT_REASON =
-  /\breason:(accessNotConfigured|SERVICE_DISABLED|CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED)\b/;
+  /\breason:(accessNotConfigured|SERVICE_DISABLED|CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED|USER_PROJECT_DENIED)\b/;
 const RECONNECT_REASON =
   /\breason:(insufficientPermissions|forbidden|ACCESS_TOKEN_SCOPE_INSUFFICIENT)\b/;
 

@@ -243,6 +243,7 @@ describe('API errors', () => {
     ['CONSUMER_INVALID', 'permanent'],
     ['BILLING_DISABLED', 'permanent'],
     ['GCP_SUSPENDED', 'permanent'],
+    ['USER_PROJECT_DENIED', 'permanent'],
   ])('does not ask to reconnect for forbidden with %s', async (reason, kind) => {
     const error = { ...errors.forbidden.error, status: 'PERMISSION_DENIED', details: [{ reason }] };
     reply('reports', { status: 403, body: { error } });
