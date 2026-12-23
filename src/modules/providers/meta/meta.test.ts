@@ -25,9 +25,9 @@ describe('Meta provider registration and configuration', () => {
     expect(facebookProvider.platform).toBe('facebook');
     expect(instagramProvider.capabilities.metrics).toEqual({
       followers: true,
-      impressions: false,
+      impressions: true,
       reach: true,
-      engagements: false,
+      engagements: true,
       profileViews: false,
     });
     expect(facebookProvider.capabilities.metrics).toEqual({

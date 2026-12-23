@@ -99,6 +99,20 @@ export async function pagedGet<
   return pages;
 }
 
+/** Insights need one request per post or day, so only a few run at a time. */
+const INSIGHTS_BATCH = 5;
+
+export async function inBatches<Item, Result>(
+  items: Item[],
+  request: (item: Item) => Promise<Result>,
+): Promise<Result[]> {
+  const results: Result[] = [];
+  for (let start = 0; start < items.length; start += INSIGHTS_BATCH) {
+    results.push(...(await Promise.all(items.slice(start, start + INSIGHTS_BATCH).map(request))));
+  }
+  return results;
+}
+
 /** Uses the fallback when Meta refuses a request for good. Any other failure still propagates. */
 export async function unlessPermanent<Value, Fallback>(
   request: Promise<Value>,

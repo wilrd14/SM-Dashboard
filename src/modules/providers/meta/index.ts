@@ -10,9 +10,9 @@ export const instagramProvider: SocialProvider = {
   capabilities: {
     metrics: {
       followers: true,
-      impressions: false,
+      impressions: true,
       reach: true,
-      engagements: false,
+      engagements: true,
       profileViews: false,
     },
   },

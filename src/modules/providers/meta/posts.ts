@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { logger } from '@/shared/lib/logger';
 
 import type { ExternalPostData, TokenSet } from '../types';
-import { apiGet, pagedGet, unlessPermanent } from './api';
+import { apiGet, inBatches, pagedGet, unlessPermanent } from './api';
 import {
   instagramMediaListSchema,
   instagramMediaSchema,
@@ -25,9 +25,6 @@ const PAGE_POST_FIELDS =
   'id,message,created_time,permalink_url,full_picture,attachments{media_type},shares,reactions.limit(0).summary(true),comments.limit(0).summary(true)';
 // https://developers.facebook.com/docs/graph-api/reference/post/insights
 const PAGE_POST_INSIGHTS = 'post_media_view';
-
-/** Insights need one request per post, so only a few run at a time. */
-const INSIGHTS_BATCH = 5;
 
 function unixSeconds(date: Date): string {
   return String(Math.floor(date.getTime() / 1000));
@@ -94,19 +91,14 @@ async function fetchPostInsights(
 }
 
 /** Adds the insights to each post. A post whose insights Meta refuses keeps its other data. */
-async function withInsights(
+function withInsights(
   posts: ExternalPostData[],
   fetchInsights: (postId: string) => Promise<PostMetrics>,
 ): Promise<ExternalPostData[]> {
-  const result: ExternalPostData[] = [];
-  for (let start = 0; start < posts.length; start += INSIGHTS_BATCH) {
-    const batch = posts.slice(start, start + INSIGHTS_BATCH).map(async (post) => {
-      const insights = await unlessPermanent(fetchInsights(post.externalId), () => ({}));
-      return { ...post, metrics: { ...post.metrics, ...insights } };
-    });
-    result.push(...(await Promise.all(batch)));
-  }
-  return result;
+  return inBatches(posts, async (post) => {
+    const insights = await unlessPermanent(fetchInsights(post.externalId), () => ({}));
+    return { ...post, metrics: { ...post.metrics, ...insights } };
+  });
 }
 
 export async function fetchInstagramPosts(

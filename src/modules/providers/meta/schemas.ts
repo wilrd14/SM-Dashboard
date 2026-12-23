@@ -60,6 +60,8 @@ export const metricsSchema = z.object({
         values: z
           .array(orNull(z.object({ value: z.number(), end_time: z.coerce.date().optional() })))
           .default([]),
+        // Instead of `values` with `metric_type=total_value`.
+        total_value: z.object({ value: z.number() }).optional().catch(undefined),
       }),
     )
     .default([]),
