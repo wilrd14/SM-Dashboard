@@ -23,6 +23,9 @@ const PLATFORM_KEYS: Record<Platform, true> = {
 
 export const PLATFORMS = Object.keys(PLATFORM_KEYS) as Platform[];
 
+/** Networks that only give a total per post: their daily impressions are what those totals grow. */
+export const ESTIMATED_IMPRESSIONS: Platform[] = ['tiktok', 'x'];
+
 const platformSchema = z.enum(PLATFORMS);
 
 // URL params arrive as `string`, `string[]` (repeated key) or `undefined`.
