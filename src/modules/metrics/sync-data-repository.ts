@@ -59,45 +59,49 @@ async function storeSnapshots(
   ids: Map<string, string>,
   capturedAt: Date,
 ): Promise<void> {
+  const snapshots = posts.flatMap((post) => {
+    const externalPostId = ids.get(post.externalId);
+    const { metrics } = post;
+    // An empty snapshot would hide the values of the previous one.
+    if (!externalPostId || Object.values(metrics).every((value) => value === undefined)) {
+      return [];
+    }
+    return [
+      {
+        externalPostId,
+        capturedAt,
+        impressions: metrics.impressions ?? null,
+        reach: metrics.reach ?? null,
+        likes: metrics.likes ?? null,
+        comments: metrics.comments ?? null,
+        shares: metrics.shares ?? null,
+        saves: metrics.saves ?? null,
+        views: metrics.views ?? null,
+        engagements: post.engagements,
+      },
+    ];
+  });
+  if (snapshots.length === 0) {
+    return;
+  }
   if (run.replacedFrom) {
+    const replaced = snapshots.map((snapshot) => snapshot.externalPostId);
     await tx
       .delete(postMetricSnapshot)
       .where(
         and(
-          inArray(postMetricSnapshot.externalPostId, [...ids.values()]),
+          inArray(postMetricSnapshot.externalPostId, replaced),
           gte(postMetricSnapshot.createdAt, run.replacedFrom),
         ),
       );
   }
-  await tx.insert(postMetricSnapshot).values(
-    posts.flatMap((post) => {
-      const externalPostId = ids.get(post.externalId);
-      if (!externalPostId) {
-        return [];
-      }
-      const { metrics } = post;
-      return [
-        {
-          externalPostId,
-          capturedAt,
-          impressions: metrics.impressions ?? null,
-          reach: metrics.reach ?? null,
-          likes: metrics.likes ?? null,
-          comments: metrics.comments ?? null,
-          shares: metrics.shares ?? null,
-          saves: metrics.saves ?? null,
-          views: metrics.views ?? null,
-          engagements: post.engagements,
-        },
-      ];
-    }),
-  );
+  await tx.insert(postMetricSnapshot).values(snapshots);
 }
 
 /**
- * Upserts posts by `(account, external_id)` and adds one metrics snapshot per post at
- * `capturedAt` (snapshots are a history, so each run adds one, in place of the one stored by
- * the run it replaced).
+ * Upserts posts by `(account, external_id)` and adds one snapshot at `capturedAt` per
+ * post with metrics (snapshots are a history, so each run adds one, in place of the ones
+ * stored by the runs that failed since the last successful one).
  */
 export async function upsertPostsWithSnapshots(
   accountId: string,

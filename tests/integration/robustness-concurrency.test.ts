@@ -27,7 +27,8 @@ vi.mock('@/modules/metrics/write-repository', async (importOriginal) => {
 const cronRoute = await import('@/app/api/cron/sync-metrics/route');
 const { syncAccountNow } = await import('@/modules/metrics/actions');
 const { runScheduledSync, syncAccount } = await import('@/modules/metrics/sync-service');
-const { finishSyncRun, startSyncRun } = await import('@/modules/metrics/write-repository');
+const { finishSyncRun, releaseManualSync, startSyncRun } =
+  await import('@/modules/metrics/write-repository');
 const { mockProvider } = await import('@/modules/providers/mock');
 
 const USER = 'robust-sync';
@@ -166,6 +167,21 @@ describe('concurrent requests on one account', () => {
     expect(await syncAccountNow({ accountId })).toMatchObject({ ok: true });
     expect(await syncAccountNow({ accountId })).toMatchObject({ error: { code: 'RATE_LIMITED' } });
     expect((await syncRuns(accountId)).map((run) => run.status)).toEqual(['error', 'success']);
+  });
+
+  it('a request that gives back its turn does not give back a later one', async () => {
+    const accountId = accountIds[0] ?? '';
+    const [earlier, later] = [new Date('2026-12-22T10:00:00Z'), new Date('2026-12-22T10:06:00Z')];
+    const lastManualSync = async () => {
+      const [row] = await client`select last_manual_sync_at as at from social_account
+        where id = ${accountId}`;
+      return row?.at as Date | null;
+    };
+    await client`update social_account set last_manual_sync_at = ${later} where id = ${accountId}`;
+    await releaseManualSync(accountId, earlier);
+    expect(await lastManualSync()).toEqual(later);
+    await releaseManualSync(accountId, later);
+    expect(await lastManualSync()).toBeNull();
   });
 
   it('syncAccountNow runs once and answers RATE_LIMITED to the other four', async () => {

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockProvider } from '@/modules/providers/mock';
 import { ProviderError, type SocialProvider } from '@/modules/providers/types';
 
+import type * as ReadRepository from './repository';
 import type * as DataRepository from './sync-data-repository';
 import type * as WriteRepository from './write-repository';
 
@@ -11,6 +12,7 @@ const repo = vi.hoisted(() => ({
   closeStaleSyncRuns: vi.fn<typeof WriteRepository.closeStaleSyncRuns>(),
   findSyncTarget: vi.fn<typeof WriteRepository.findSyncTarget>(),
   finishSyncRun: vi.fn<typeof WriteRepository.finishSyncRun>(),
+  getLastDaysRange: vi.fn<typeof ReadRepository.getLastDaysRange>(),
   isRunOpen: vi.fn<typeof WriteRepository.isRunOpen>(),
   listAccountsDueForSync: vi.fn<typeof WriteRepository.listAccountsDueForSync>(),
   markSynced: vi.fn<typeof DataRepository.markSynced>(),
@@ -28,6 +30,7 @@ const accounts = vi.hoisted(() => ({
 const notifications = vi.hoisted(() => ({ notify: vi.fn() }));
 const registry = vi.hoisted(() => ({ provider: undefined as SocialProvider | undefined }));
 
+vi.mock('./repository', () => repo);
 vi.mock('./write-repository', () => repo);
 vi.mock('./sync-data-repository', () => repo);
 vi.mock('@/modules/accounts/service', () => accounts);
@@ -63,6 +66,11 @@ beforeEach(() => {
   });
   repo.startSyncRun.mockResolvedValue({ runId: 'run-1', opened: true });
   repo.isRunOpen.mockResolvedValue(true);
+  // The user of these tests is in UTC.
+  repo.getLastDaysRange.mockImplementation(async (_userId, days, now = new Date()) => {
+    const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
+    return { from: isoDay(now.getTime() - (days - 1) * 86_400_000), to: isoDay(now.getTime()) };
+  });
   accounts.getValidTokens.mockResolvedValue({ ok: true, data: TOKENS });
 });
 
@@ -75,7 +83,7 @@ describe('postEngagements', () => {
 });
 
 describe('syncAccount', () => {
-  it('fetches 90 days on the first sync and 7 days of metrics afterwards', async () => {
+  it('fetches 90 days on the first sync and 7 days of metrics right after it', async () => {
     const fetchDailyMetrics = vi.spyOn(mockProvider, 'fetchDailyMetrics');
     await syncAccount(ACCOUNT_ID, 'connect', NOW);
     expect(fetchDailyMetrics.mock.calls[0]?.slice(2)).toEqual(['2026-09-22', '2026-12-20']);
@@ -92,6 +100,25 @@ describe('syncAccount', () => {
     expect(fetchDailyMetrics.mock.calls[1]?.slice(2)).toEqual(['2026-12-14', '2026-12-20']);
     expect(repo.markSynced).toHaveBeenCalledWith(ACCOUNT_ID, 'run-1', NOW);
     fetchDailyMetrics.mockRestore();
+  });
+
+  it.each([
+    ['a clock behind the last sync', -1, 7, 30],
+    ['30 h', 1.25, 8, 30],
+    ['10 days', 10, 17, 30],
+    ['40 days', 40, 47, 47],
+    ['200 days', 200, 90, 90],
+  ])('goes back to the last sync and 7 days more after %s', async (_label, gap, metrics, posts) => {
+    const day = 86_400_000;
+    const target = await repo.findSyncTarget(ACCOUNT_ID);
+    if (!target) throw new Error('No sync target');
+    const lastSyncedAt = new Date(NOW.getTime() - gap * day);
+    repo.findSyncTarget.mockResolvedValueOnce({ ...target, lastSyncedAt });
+    const fetchRecentPosts = vi.spyOn(mockProvider, 'fetchRecentPosts');
+    await syncAccount(ACCOUNT_ID, 'cron', NOW);
+    expect(repo.getLastDaysRange).toHaveBeenCalledWith('user-1', metrics, NOW);
+    expect(fetchRecentPosts.mock.calls[0]?.[2]).toEqual(new Date(NOW.getTime() - posts * day));
+    fetchRecentPosts.mockRestore();
   });
 
   it('answers NOT_FOUND without opening a run when the account does not exist', async () => {

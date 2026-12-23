@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, isNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, lt, min, ne, notExists, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { socialAccount, syncRun } from '@/db/schema';
@@ -20,7 +20,7 @@ export type SyncTarget = {
   lastSyncedAt: Date | null;
 };
 
-/** `replacedFrom` is when the run this one replaced had started. */
+/** `replacedFrom` is when the first run that failed after the last finished one had started. */
 export type OpenRun = { runId: string; replacedFrom?: Date };
 
 export async function findSyncTarget(accountId: string): Promise<SyncTarget | undefined> {
@@ -144,9 +144,9 @@ export async function lockForOpenRun(
 }
 
 // An account has at most one open run, because opening another one closes it here.
-async function replaceOpenRun(tx: Transaction, accountId: string): Promise<Date | undefined> {
+async function replaceOpenRun(tx: Transaction, accountId: string): Promise<void> {
   const now = new Date();
-  const [replaced] = await tx
+  await tx
     .update(syncRun)
     .set({
       status: 'error',
@@ -155,9 +155,22 @@ async function replaceOpenRun(tx: Transaction, accountId: string): Promise<Date 
       finishedAt: now,
       updatedAt: now,
     })
-    .where(and(eq(syncRun.socialAccountId, accountId), eq(syncRun.status, 'running')))
-    .returning({ startedAt: syncRun.startedAt });
-  return replaced?.startedAt;
+    .where(and(eq(syncRun.socialAccountId, accountId), eq(syncRun.status, 'running')));
+}
+
+// A failed run may have stored snapshots before it was cut, whoever closed it. The runs of an
+// account never overlap, so nothing stored since then belongs to a successful one.
+async function failedSince(tx: Transaction, accountId: string): Promise<Date | undefined> {
+  const ofAccount = eq(syncRun.socialAccountId, accountId);
+  const lastSuccess = tx
+    .select({ at: sql`coalesce(max(${syncRun.startedAt}), '-infinity')` })
+    .from(syncRun)
+    .where(and(ofAccount, eq(syncRun.status, 'success')));
+  const [failed] = await tx
+    .select({ from: min(syncRun.startedAt) })
+    .from(syncRun)
+    .where(and(ofAccount, eq(syncRun.status, 'error'), gt(syncRun.startedAt, lastSuccess)));
+  return failed?.from ?? undefined;
 }
 
 /**
@@ -191,10 +204,17 @@ export async function startSyncRun(
     if (covering) {
       return { runId: covering.id, opened: false };
     }
-    const replacedFrom = await replaceOpenRun(tx, accountId);
+    await replaceOpenRun(tx, accountId);
+    const replacedFrom = await failedSince(tx, accountId);
     const [row] = await tx
       .insert(syncRun)
-      .values({ socialAccountId: accountId, trigger, status: 'running' })
+      .values({
+        socialAccountId: accountId,
+        trigger,
+        status: 'running',
+        // `now()` is from before the wait for the lock, so runs could be dated out of order.
+        startedAt: sql`clock_timestamp()`,
+      })
       .returning({ id: syncRun.id });
     if (!row) {
       throw new Error('Sync run insert returned no row');
