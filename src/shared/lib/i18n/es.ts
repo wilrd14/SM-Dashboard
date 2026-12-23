@@ -64,7 +64,7 @@ export const es = {
     impressions: {
       label: 'Impresiones',
       definition:
-        'Veces que se mostró tu contenido, contando las repeticiones. En YouTube son las visualizaciones. En TikTok y X se estiman con lo que suben tus publicaciones entre sincronizaciones.',
+        'Veces que se mostró tu contenido, contando las repeticiones. En YouTube son las visualizaciones. En TikTok y X son una estimación: lo que crecen las visualizaciones entre sincronizaciones.',
     },
     reach: { label: 'Alcance', definition: 'Personas distintas que vieron tu contenido.' },
     engagements: {
