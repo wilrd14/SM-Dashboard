@@ -5,7 +5,7 @@ const isDev = process.env.NODE_ENV === 'development';
 const contentSecurityPolicy = [
   "default-src 'self'",
   // 'unsafe-inline': Next.js puts its data in inline scripts and the theme script runs before paint.
-  // A nonce would need every page rendered per request, and the shells are prerendered.
+  // A nonce would need its own code on every response, for an app that only its owner can open.
   // 'unsafe-eval': only React's development build uses it.
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   // 'unsafe-inline': the charts and the toasts set styles from JavaScript.
@@ -19,11 +19,8 @@ const contentSecurityPolicy = [
 ].join('; ');
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
-  // Has a build for Workers, which is only used when Next.js does not bundle the package:
-  // https://opennext.js.org/cloudflare/howtos/workerd
-  serverExternalPackages: ['postgres'],
+  // No `cacheComponents`: OpenNext does not support it, and on Workers the pages answer 500.
+  // https://github.com/opennextjs/opennextjs-cloudflare/pull/1318
   headers: async () => [
     {
       source: '/:path*',
