@@ -24,6 +24,12 @@ function applyTheme(theme: ThemePreference) {
   document.documentElement.classList.toggle('dark', prefersDarkClass(theme, osDark));
 }
 
+/** Every arrow key saves, so each outcome reuses its toast; a new error still lasts its full time. */
+export function notifyThemeSave(saved: boolean) {
+  if (saved) toast.success(es.pages.settings.saved, 'theme-saved');
+  else toast.error(es.pages.settings.saveError, 'theme-error');
+}
+
 export function ThemePicker({ value }: { value: ThemePreference }) {
   const [theme, setTheme] = useState(value);
   const [pending, startTransition] = useTransition();
@@ -34,13 +40,11 @@ export function ThemePicker({ value }: { value: ThemePreference }) {
     applyTheme(next);
     startTransition(async () => {
       const result = await updatePreferencesAction({ theme: next });
+      notifyThemeSave(result.ok);
       if (!result.ok) {
         setTheme(previous);
         applyTheme(previous);
-        toast.error(es.pages.settings.saveError);
-        return;
       }
-      toast.success(es.pages.settings.saved);
     });
   }
 

@@ -15,8 +15,9 @@ export function Toaster() {
   );
 }
 
+/** Toasts with the same `id` replace each other instead of piling up. */
 export const toast = {
-  success: (message: string) => sonnerToast.success(message),
-  error: (message: string) => sonnerToast.error(message),
+  success: (message: string, id?: string) => sonnerToast.success(message, { id }),
+  error: (message: string, id?: string) => sonnerToast.error(message, { id }),
   info: (message: string) => sonnerToast.info(message),
 };

@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { toast as sonnerToast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ThemePicker, prefersDarkClass } from '@/modules/settings/components/theme-picker';
+import {
+  ThemePicker,
+  notifyThemeSave,
+  prefersDarkClass,
+} from '@/modules/settings/components/theme-picker';
 import { TimezonePicker, filterTimeZones } from '@/modules/settings/components/timezone-picker';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
@@ -28,6 +33,13 @@ describe('prefersDarkClass', () => {
     ['system', false, false],
   ] as const)('%s with OS dark=%s → %s', (theme, osDark, expected) => {
     expect(prefersDarkClass(theme, osDark)).toBe(expected);
+  });
+});
+
+describe('notifyThemeSave', () => {
+  it('keeps one toast per outcome however many times the theme changes', () => {
+    for (const saved of [true, true, false, true, false]) notifyThemeSave(saved);
+    expect(sonnerToast.getToasts()).toHaveLength(2);
   });
 });
 
