@@ -86,8 +86,8 @@ describe('PublishedPostsTable', () => {
     );
     expect(html).toContain('<form');
     expect(html).toContain('Ninguna publicación coincide con estos filtros.');
-    expect(html).toContain('Quitar filtros');
-    expect(html).toContain('href="/posts"');
+    const reset = html.match(/<a [^>]*href="\/posts"[^>]*>Quitar filtros<\/a>/)?.[0];
+    expect(reset).toContain('min-h-11');
   });
 
   it('says that a page past the last one does not exist and links to the last one', () => {
