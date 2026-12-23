@@ -8,6 +8,7 @@ import { errorReason, logger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
 
 import { getLastDaysRange } from './repository';
+import { ESTIMATED_IMPRESSIONS } from './schemas';
 import { markSynced, upsertDailyMetrics, upsertPostsWithSnapshots } from './sync-data-repository';
 import {
   claimManualSync,
@@ -113,6 +114,7 @@ async function fetchAndStore(
       engagements: postEngagements(post.metrics),
     })),
     now,
+    ESTIMATED_IMPRESSIONS.includes(target.platform),
   );
   await markSynced(target.id, run.runId, now);
 }

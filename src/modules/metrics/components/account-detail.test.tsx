@@ -164,6 +164,22 @@ describe('AccountDetailCharts', () => {
     expect(html).toContain('aria-label="Serie destacada"');
   });
 
+  it.each([
+    ['tiktok', true],
+    ['x', true],
+    ['instagram', false],
+  ] as const)('says whether the impressions of %s are estimated: %s', (platform, estimated) => {
+    const html = renderToStaticMarkup(
+      <AccountDetailCharts series={series} platform={platform} period="18 dic – 20 dic 2026" />,
+    );
+    expect(html.includes('Impresiones (estimadas)</button>')).toBe(estimated);
+    // 100 + 120 + 140 impressions, in the text summary of the chart.
+    expect(html).toContain(estimated ? 'Impresiones (estimadas): 360.' : 'Impresiones: 360.');
+    for (const label of ['Seguidores', 'Alcance', 'Interacciones']) {
+      expect(html).toContain(`${label}</button>`);
+    }
+  });
+
   it('shows the empty period text in every chart without data', () => {
     const html = renderToStaticMarkup(
       <AccountDetailCharts

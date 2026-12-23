@@ -58,7 +58,22 @@ export function isIsolatedDay(data: ChartDatum[], index: number, key: string): b
   return reported(index) && !reported(index - 1) && !reported(index + 1);
 }
 
-/** Daily line chart: highlighted series in its color with an area, the rest neutral (Brief §5.1). */
+/** Two metrics of one network share its color: the one that is not highlighted is dashed. */
+function isDashed(item: ChartSeries, series: ChartSeries[], highlighted: string | null): boolean {
+  return (
+    item.key !== highlighted &&
+    series.some((other) => other.key === highlighted && other.color === item.color)
+  );
+}
+
+function swatch(item: ChartSeries, series: ChartSeries[], highlighted: string | null): string {
+  const { color } = item;
+  return isDashed(item, series, highlighted)
+    ? `linear-gradient(90deg, ${color} 3px, transparent 3px 5px, ${color} 5px)`
+    : color;
+}
+
+/** Daily line chart: every series in its color, the highlighted one thicker and with an area. */
 export function LineChart(props: LineChartProps) {
   const { summary, data, series, highlighted, onHighlight, emptyText } = props;
   const [showTable, setShowTable] = useState(false);
@@ -97,7 +112,7 @@ export function LineChart(props: LineChartProps) {
               <span
                 aria-hidden
                 className="size-2 shrink-0 rounded-xs"
-                style={{ backgroundColor: item.color }}
+                style={{ background: swatch(item, series, highlighted) }}
               />
               {item.label}
             </button>
@@ -143,7 +158,7 @@ function ChartDrawing(props: LineChartProps) {
         <circle className={fadeClass(key)} cx={cx} cy={cy} r={3} fill={color} />
       ) : null;
     };
-  const muted = series.filter((item) => item.key !== highlighted);
+  const others = series.filter((item) => item.key !== highlighted);
   const main = series.find((item) => item.key === highlighted);
   return (
     // Dropping the class once it ends keeps the fade from replaying if the chart is redrawn later.
@@ -184,15 +199,16 @@ function ChartDrawing(props: LineChartProps) {
               ) : null
             }
           />
-          {muted.map((item) => (
+          {others.map((item) => (
             <Line
               key={`${title}-${item.key}`}
               className={fadeClass(item.key)}
               type="monotone"
               dataKey={item.key}
-              stroke="var(--color-chart-muted)"
+              stroke={item.color}
               strokeWidth={1.5}
-              dot={isolatedDot(item.key, 'var(--color-text-muted)')}
+              strokeDasharray={isDashed(item, series, highlighted) ? '4 4' : undefined}
+              dot={isolatedDot(item.key, item.color)}
               isAnimationActive={false}
             />
           ))}

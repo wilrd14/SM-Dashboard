@@ -6,6 +6,7 @@ import {
   activeHighlight,
   chartPlatforms,
   CHART_METRICS,
+  networkLabel,
   toChartRows,
   trendOf,
   type ChartMetric,
@@ -103,7 +104,7 @@ export function DashboardOverview({
           xKey="date"
           series={platforms.map((platform) => ({
             key: platform,
-            label: es.platforms[platform],
+            label: networkLabel(platform, metric),
             color: `var(--platform-${platform})`,
           }))}
           highlighted={activeHighlight(chosen, accounts, platforms)}

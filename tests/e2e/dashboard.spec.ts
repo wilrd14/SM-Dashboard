@@ -146,3 +146,33 @@ test('networks picked in a row are all kept, and the URL still rules', async ({ 
   await expect(page).toHaveURL('/dashboard?range=90&platforms=instagram,youtube');
   await expect(filter).toHaveAccessibleName('Redes: 2 redes');
 });
+
+test('every network is drawn in its color and the estimated ones say so', async ({ page }) => {
+  await createTwoNetworks();
+  const tiktok = await createAccount({ platform: 'tiktok', displayName: 'TikTok Luna' });
+  await addDailyMetrics(tiktok, 30, () => ({
+    followers: 90,
+    impressions: 20,
+    reach: null,
+    engagements: null,
+  }));
+  await page.goto('/dashboard');
+
+  const chart = page.getByRole('img', { name: /^Impresiones por día/ });
+  for (const platform of ['instagram', 'youtube', 'tiktok']) {
+    await expect(chart.locator(`path[stroke="var(--platform-${platform})"]`)).not.toHaveCount(0);
+  }
+  const legend = page.getByRole('group', { name: 'Red destacada' });
+  await expect(legend.getByRole('button')).toHaveText([
+    'Instagram',
+    'TikTok (estimado)',
+    'YouTube',
+  ]);
+  // Followers come from the network itself.
+  await expect(async () => {
+    await kpi(page, 'Seguidores').click();
+    await expect(legend.getByRole('button', { name: 'TikTok', exact: true })).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass();
+});

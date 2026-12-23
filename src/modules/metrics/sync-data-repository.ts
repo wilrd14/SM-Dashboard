@@ -2,7 +2,14 @@ import { and, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
 import { db } from '@/db/client';
-import { accountMetricDaily, externalPost, postMetricSnapshot, socialAccount } from '@/db/schema';
+import {
+  accountMetricDaily,
+  externalPost,
+  postMetricSnapshot,
+  socialAccount,
+  syncRun,
+  user,
+} from '@/db/schema';
 import type { DailyAccountMetrics, ExternalPostData } from '@/modules/providers/types';
 
 import { lockForOpenRun, type OpenRun, type Transaction } from './write-repository';
@@ -99,15 +106,64 @@ async function storeSnapshots(
 }
 
 /**
+ * Sets the impressions of each day to what its posts went over their highest total of the earlier
+ * days: one that drops and recovers brings no new views. A post without an earlier total counts
+ * whole if it was published after the last successful sync of an earlier day, else not at all.
+ * Always redoes every day, because a replaced snapshot or a new time zone changes past ones too.
+ */
+async function estimateImpressions(tx: Transaction, accountId: string): Promise<void> {
+  const timeZone = sql`(select ${user.timezone} from ${user}
+    join ${socialAccount} on ${socialAccount.userId} = ${user.id}
+    where ${socialAccount.id} = ${accountId})`;
+  // Same day as the metrics the networks give: the user's, but never after the one in UTC.
+  const dayOf = (at: SQL | AnyPgColumn) =>
+    sql`least((${at} at time zone ${timeZone})::date, (${at} at time zone 'UTC')::date)`;
+  const total = sql`coalesce(${postMetricSnapshot.impressions}, ${postMetricSnapshot.views})`;
+
+  await tx
+    .update(accountMetricDaily)
+    .set({ impressions: null })
+    .where(eq(accountMetricDaily.socialAccountId, accountId));
+  await tx.execute(sql`
+    with day_total as (
+      select ${externalPost.id} as post_id,
+        ${externalPost.publishedAt} as published_at,
+        ${dayOf(postMetricSnapshot.capturedAt)} as day, max(${total}) as total
+      from ${externalPost}
+      join ${postMetricSnapshot} on ${postMetricSnapshot.externalPostId} = ${externalPost.id}
+      where ${externalPost.socialAccountId} = ${accountId} and ${total} is not null
+      group by ${externalPost.id}, day
+    ), growth as (
+      select *, max(total) over (
+        partition by post_id order by day rows between unbounded preceding and 1 preceding
+      ) as previous
+      from day_total
+    )
+    insert into ${accountMetricDaily} (social_account_id, date, impressions)
+    select ${accountId}::uuid, day, sum(greatest(total - coalesce(previous, 0), 0))
+    from growth
+    where previous is not null or published_at > (
+      select max(${syncRun.startedAt}) from ${syncRun}
+      where ${syncRun.socialAccountId} = ${accountId} and ${syncRun.status} = 'success'
+        and ${dayOf(syncRun.startedAt)} < growth.day
+    )
+    group by day
+    on conflict (social_account_id, date)
+    do update set impressions = excluded.impressions, updated_at = now()`);
+}
+
+/**
  * Upserts posts by `(account, external_id)` and adds one snapshot at `capturedAt` per
  * post with metrics (snapshots are a history, so each run adds one, in place of the ones
- * stored by the runs that failed since the last successful one).
+ * stored by the runs that failed since the last successful one). With `estimate`, for the networks
+ * without daily impressions, it also works them out from the snapshots.
  */
 export async function upsertPostsWithSnapshots(
   accountId: string,
   run: OpenRun,
   posts: PostToStore[],
   capturedAt: Date,
+  estimate: boolean,
 ): Promise<void> {
   if (posts.length === 0) {
     return;
@@ -141,6 +197,9 @@ export async function upsertPostsWithSnapshots(
       .returning({ id: externalPost.id, externalId: externalPost.externalId });
     const ids = new Map(stored.map((row) => [row.externalId, row.id]));
     await storeSnapshots(tx, run, posts, ids, capturedAt);
+    if (estimate) {
+      await estimateImpressions(tx, accountId);
+    }
   });
 }
 
