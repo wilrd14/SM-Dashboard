@@ -59,7 +59,7 @@ function metricRows(data: Metrics, offsetMs: number): Map<string, Record<string,
 }
 
 /**
- * Views and interactions by day, one request each: 90 on the first sync and 7 on the others.
+ * Views and interactions by day, one request each: between 7 and 90.
  * When Meta refuses them for good, the days not read yet are left out.
  */
 async function fetchInstagramTotals(accessToken: string, id: string, from: string, to: string) {

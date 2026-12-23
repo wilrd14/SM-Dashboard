@@ -18,6 +18,8 @@ vi.mock('next/server', async (importOriginal) => ({
   connection: async () => undefined,
 }));
 
+process.env.APP_URL = 'http://localhost:3000';
+
 const { disconnectAccountAction } = await import('@/modules/accounts/actions');
 const { listAccounts } = await import('@/modules/accounts/service');
 const { requireUser } = await import('@/modules/auth/session');
