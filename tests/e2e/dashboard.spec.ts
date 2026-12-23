@@ -133,7 +133,8 @@ test('networks picked in a row are all kept, and the URL still rules', async ({ 
   await option('YouTube').click();
   await option('Facebook').click();
   await expect(page).toHaveURL('/dashboard?range=7&platforms=instagram,youtube');
-  await page.unroute(DASHBOARD_DATA);
+  // Waits for the answers still held back, which cannot go on once their route is gone.
+  await page.unrouteAll({ behavior: 'wait' });
   await expect(option('Instagram')).toBeChecked();
   await expect(option('Facebook')).not.toBeChecked();
   await expect(option('YouTube')).toBeChecked();

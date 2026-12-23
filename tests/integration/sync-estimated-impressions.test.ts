@@ -39,6 +39,8 @@ async function syncAt(
 ): Promise<void> {
   const now = new Date(at);
   for (const provider of Object.values(PROVIDERS)) {
+    // CI has no keys of the networks.
+    vi.spyOn(provider, 'isConfigured').mockReturnValue(true);
     vi.spyOn(provider, 'fetchDailyMetrics').mockImplementation(
       async (_tokens, _id, _from, to) => daily ?? [{ date: to, followers: 90 }],
     );
