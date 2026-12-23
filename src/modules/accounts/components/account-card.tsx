@@ -139,9 +139,9 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
             >
               {account.displayName}
             </Link>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-4 text-text-muted">
+            <div className="mt-0.5 flex min-w-0 items-start gap-1.5 text-xs leading-4 text-text-muted">
               <PlatformIcon platform={account.platform} className="shrink-0" />
-              <span className="truncate">@{account.handle}</span>
+              <span className="min-w-0 break-words">@{account.handle}</span>
             </div>
           </div>
         </div>

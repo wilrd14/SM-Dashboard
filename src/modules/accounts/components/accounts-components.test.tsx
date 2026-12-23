@@ -79,6 +79,16 @@ describe('AccountCard', () => {
     expect(link).not.toContain('truncate');
   });
 
+  it('wraps long handles instead of truncating them', () => {
+    const handle = 'usuario_con_un_nombre_larguisimo_que_no_cabe_en_la_tarjeta';
+    const html = renderWithTooltip(
+      <AccountCard account={makeAccount({ handle })} timeZone="UTC" nowIso={NOW.toISOString()} />,
+    );
+    const span = html.match(new RegExp(`<span[^>]*>@${handle}</span>`))?.[0];
+    expect(span).toContain('break-words');
+    expect(span).not.toContain('truncate');
+  });
+
   it('shows warning badge and Reconnect link for needs_reauth accounts', () => {
     const html = renderWithTooltip(
       <AccountCard
