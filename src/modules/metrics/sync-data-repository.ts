@@ -110,7 +110,7 @@ async function storeSnapshots(
 
 /**
  * Sets the impressions of every day since `from` to what the total of each post grew that day: its
- * last snapshot of the day minus the last one of an earlier day. A post without an earlier one
+ * highest total of the day minus the highest one of the earlier days. A post without an earlier one
  * counts whole if it was published after the last successful sync of an earlier day, else not at
  * all. Works from the snapshots alone, so repeating it replaces the days instead of adding to them.
  */
@@ -135,15 +135,18 @@ async function estimateImpressions(tx: Transaction, accountId: string, from: Dat
     );
   await tx.execute(sql`
     with day_total as (
-      select distinct on (${externalPost.id}, day) ${externalPost.id} as post_id,
+      select ${externalPost.id} as post_id,
         ${externalPost.publishedAt} as published_at,
-        ${dayOf(postMetricSnapshot.capturedAt)} as day, ${total} as total
+        ${dayOf(postMetricSnapshot.capturedAt)} as day, max(${total}) as total
       from ${externalPost}
       join ${postMetricSnapshot} on ${postMetricSnapshot.externalPostId} = ${externalPost.id}
       where ${externalPost.socialAccountId} = ${accountId} and ${total} is not null
-      order by ${externalPost.id}, day, ${postMetricSnapshot.capturedAt} desc
+      group by ${externalPost.id}, day
     ), growth as (
-      select *, lag(total) over (partition by post_id order by day) as previous from day_total
+      select *, max(total) over (
+        partition by post_id order by day rows between unbounded preceding and 1 preceding
+      ) as previous
+      from day_total
     )
     insert into ${accountMetricDaily} (social_account_id, date, impressions)
     select ${accountId}::uuid, day, sum(greatest(total - coalesce(previous, 0), 0))

@@ -122,6 +122,16 @@ it('counts a whole post only if it was published after the previous sync', async
   expect(await impressions()).toMatchObject({ '2026-12-12': 8 });
 });
 
+it('counts a whole post published before a sync that failed without seeing it', async () => {
+  await syncAt('2026-12-10T15:00:00Z', [{ id: 'a', views: 100 }]);
+  await syncAt('2026-12-11T15:00:00Z', [{ id: 'a', views: 100 }], { cut: true });
+  await syncAt('2026-12-12T15:00:00Z', [
+    { id: 'a', views: 100 },
+    { id: 'new', views: 20, publishedAt: '2026-12-10T18:00:00Z' },
+  ]);
+  expect(await impressions()).toMatchObject({ '2026-12-12': 20 });
+});
+
 it('counts the first post of an account that had none', async () => {
   await syncAt('2026-12-10T15:00:00Z', []);
   await syncAt('2026-12-11T15:00:00Z', [
@@ -130,7 +140,7 @@ it('counts the first post of an account that had none', async () => {
   expect(await impressions()).toEqual({ '2026-12-10': null, '2026-12-11': 20 });
 });
 
-it('never subtracts a total that goes down nor one the network stops giving', async () => {
+it('counts only what goes over the highest total seen, also after a missing one', async () => {
   await syncAt('2026-12-10T15:00:00Z', [
     { id: 'a', views: 100 },
     { id: 'b', views: 50 },
@@ -146,7 +156,29 @@ it('never subtracts a total that goes down nor one the network stops giving', as
     { id: 'a', views: 85 },
     { id: 'b', views: 57 },
   ]);
-  expect(await impressions()).toMatchObject({ '2026-12-12': 0, '2026-12-13': 12 });
+  expect(await impressions()).toMatchObject({ '2026-12-12': 0, '2026-12-13': 7 });
+});
+
+it.each([
+  ['a false zero', [5000, 0, 5010], [0, 10]],
+  ['a drop that recovers', [100, 80, 100], [0, 0]],
+])('does not count %s as new views', async (_label, totals, expected) => {
+  for (const [index, views] of totals.entries()) {
+    await syncAt(`2026-12-${10 + index}T15:00:00Z`, [{ id: 'a', views }]);
+  }
+  expect(await impressions()).toEqual({
+    '2026-12-10': null,
+    '2026-12-11': expected[0],
+    '2026-12-12': expected[1],
+  });
+});
+
+it('does not count twice a total that goes down within a day', async () => {
+  await syncAt('2026-12-10T15:00:00Z', [{ id: 'a', views: 100 }]);
+  await syncAt('2026-12-11T12:00:00Z', [{ id: 'a', views: 150 }]);
+  await syncAt('2026-12-11T18:00:00Z', [{ id: 'a', views: 120 }]);
+  await syncAt('2026-12-12T15:00:00Z', [{ id: 'a', views: 155 }]);
+  expect(await impressions()).toEqual({ '2026-12-10': null, '2026-12-11': 50, '2026-12-12': 5 });
 });
 
 it('splits the days at midnight in Santo Domingo', async () => {
