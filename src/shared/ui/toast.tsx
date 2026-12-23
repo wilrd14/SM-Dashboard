@@ -8,7 +8,8 @@ export function Toaster() {
       duration={5000}
       position="bottom-right"
       toastOptions={{
-        className: 'rounded-card border border-border bg-surface text-text shadow-float',
+        // Sonner's own styles sit outside the Tailwind layers, so only `!` lets the tokens win.
+        className: 'rounded-card border border-border! bg-surface! text-text! shadow-float',
       }}
     />
   );
