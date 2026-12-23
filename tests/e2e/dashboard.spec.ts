@@ -111,23 +111,29 @@ test('picking a KPI switches the daily chart, which is also available as a table
   await expect(table.getByRole('row')).toHaveCount(31);
 });
 
+const DASHBOARD_DATA = /\/dashboard\?.*_rsc=/;
+
+/** Slow answers, so the next press lands before the URL has changed. */
+async function slowDown(page: Page): Promise<void> {
+  await page.route(DASHBOARD_DATA, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
+}
+
 test('networks picked in a row are all kept, and the URL still rules', async ({ page }) => {
   for (const platform of ['instagram', 'facebook', 'youtube']) await createAccount({ platform });
   await page.goto('/dashboard?range=7');
   const option = (name: string) => page.getByRole('menuitemcheckbox', { name });
   await clickToOpen(page.getByRole('button', { name: /^Redes:/ }), option('Instagram'));
 
-  // Slow answers: every click lands before the URL has changed.
-  await page.route(/\/dashboard\?.*_rsc=/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-    await route.continue();
-  });
+  await slowDown(page);
   await option('Instagram').click();
   await option('Facebook').click();
   await option('YouTube').click();
   await option('Facebook').click();
   await expect(page).toHaveURL('/dashboard?range=7&platforms=instagram,youtube');
-  await page.unroute(/\/dashboard\?.*_rsc=/);
+  await page.unroute(DASHBOARD_DATA);
   await expect(option('Instagram')).toBeChecked();
   await expect(option('Facebook')).not.toBeChecked();
   await expect(option('YouTube')).toBeChecked();
@@ -145,6 +151,78 @@ test('networks picked in a row are all kept, and the URL still rules', async ({ 
   await page.goBack();
   await expect(page).toHaveURL('/dashboard?range=90&platforms=instagram,youtube');
   await expect(filter).toHaveAccessibleName('Redes: 2 redes');
+});
+
+test('range, networks and export agree while the URL is still changing', async ({ page }) => {
+  for (const platform of ['instagram', 'facebook']) await createAccount({ platform });
+  await page.goto('/dashboard?range=7');
+  const filter = page.getByRole('button', { name: /^Redes:/ });
+  const option = (name: string) => page.getByRole('menuitemcheckbox', { name });
+  const range = (days: number) => page.getByRole('link', { name: `${days} días` });
+  const exported = async () => {
+    // By its text: an open menu hides the page from the roles.
+    const href = await page.locator('a', { hasText: 'Exportar CSV' }).getAttribute('href');
+    const query = new URL(href ?? '', page.url()).searchParams;
+    const days = Date.parse(query.get('to') ?? '') - Date.parse(query.get('from') ?? '');
+    return { days: days / 86_400_000 + 1, platforms: query.get('platforms') };
+  };
+  await clickToOpen(filter, option('Instagram'));
+  await slowDown(page);
+
+  await option('Instagram').click();
+  await option('Facebook').click();
+  await page.keyboard.press('Escape');
+  const pending = { url: page.url(), exported: await exported() };
+  await range(90).click();
+  expect(pending.url).toMatch(/\/dashboard\?range=7$/);
+  expect.soft(pending.exported).toEqual({ days: 7, platforms: 'instagram,facebook' });
+  await expect(page).toHaveURL('/dashboard?range=90&platforms=instagram,facebook');
+  await expect(page.getByRole('heading', { level: 1, name: 'Últimos 90 días' })).toBeVisible();
+
+  await range(30).click();
+  await filter.click();
+  await option('Facebook').click();
+  expect(page.url()).toMatch(/range=90&platforms=instagram,facebook$/);
+  expect(await exported()).toEqual({ days: 30, platforms: 'instagram' });
+  await expect(page).toHaveURL('/dashboard?range=30&platforms=instagram');
+  await page.keyboard.press('Escape');
+
+  await page.goBack();
+  await expect(page).toHaveURL('/dashboard?range=90&platforms=instagram,facebook');
+  await expect(range(90)).toHaveAttribute('aria-current', 'true');
+  await expect(filter).toHaveAccessibleName('Redes: 2 redes');
+  expect(await exported()).toEqual({ days: 90, platforms: 'instagram,facebook' });
+  await page.goForward();
+  await expect(page).toHaveURL('/dashboard?range=30&platforms=instagram');
+  await expect(range(30)).toHaveAttribute('aria-current', 'true');
+  await expect(filter).toHaveAccessibleName('Redes: 1 red');
+});
+
+test('after a failed request the filters show what the URL says', async ({ page }) => {
+  await createAccount({ platform: 'instagram' });
+  await page.goto('/dashboard?range=7');
+  const filter = page.getByRole('button', { name: /^Redes:/ });
+  const instagram = page.getByRole('menuitemcheckbox', { name: 'Instagram' });
+  await clickToOpen(filter, instagram);
+  await page.route(DASHBOARD_DATA, (route) => route.abort());
+  const reloaded = page.waitForEvent('load');
+  await instagram.click();
+  await reloaded;
+
+  const chosen = new URL(page.url()).searchParams.get('platforms') !== null;
+  await expect(filter).toHaveAccessibleName(chosen ? 'Redes: 1 red' : 'Redes: Todas las redes');
+});
+
+test('a range opens in another tab without moving this one', async ({ page, context }) => {
+  await createAccount();
+  await page.goto('/dashboard?range=7&platforms=instagram');
+  const link = page.getByRole('link', { name: '90 días' });
+  await expect(link).toHaveAttribute('href', '/dashboard?range=90&platforms=instagram');
+  const opened = context.waitForEvent('page');
+  await link.click({ modifiers: ['ControlOrMeta'] });
+  await expect(await opened).toHaveURL('/dashboard?range=90&platforms=instagram');
+  await expect(page).toHaveURL('/dashboard?range=7&platforms=instagram');
+  await expect(page.getByRole('link', { name: '7 días' })).toHaveAttribute('aria-current', 'true');
 });
 
 test('every network is drawn in its color and the estimated ones say so', async ({ page }) => {
