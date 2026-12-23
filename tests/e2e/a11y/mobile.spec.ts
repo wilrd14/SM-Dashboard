@@ -131,6 +131,12 @@ test('the name of the app fits in the top bar next to the longest sync times', a
   await expect(page.getByRole('banner')).toContainText('hace un momento');
   await expect(name).toBeVisible();
   expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  // The time takes a second line to make room: in one line it would not fit.
+  const time = page.getByRole('button', { name: /^Estado de sincronización/ }).locator('> span');
+  const lines = await time
+    .last()
+    .evaluate((element) => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight));
+  expect(lines).toBe(2);
 });
 
 async function expectAboveBar(page: Page, notice: Locator): Promise<void> {
