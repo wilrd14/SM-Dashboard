@@ -58,6 +58,8 @@ test('dashboard: skip link, range, networks, KPI strip, legend and table', async
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(filter).toHaveAccessibleName(/2 redes/);
+  // The filter answers at once; the legend changes with the URL.
+  await expect(page).toHaveURL(/platforms=instagram,youtube$/);
   await expectFocusRing(filter);
 
   await tabTo(page, kpi(page, 'Interacciones'), 12);
@@ -111,20 +113,18 @@ test('disconnect dialog: opens, traps the focus, closes with Escape and confirms
   await expect(dialog).toHaveCount(0);
   await expect(card).toBeVisible();
 
-  // Starts again from the top: closing the dialog loses the focus (see the next test).
-  await page.reload();
-  await tabTo(page, actions, 40);
+  await expect(actions).toBeFocused();
   await openDisconnectDialog(page);
   await tabTo(page, confirm, 1);
   await page.keyboard.press('Enter');
   await expect(page.getByText('Cuenta desconectada.')).toBeVisible();
   await expect(card).toHaveCount(0);
   await expect(page.getByRole('article')).toHaveCount(5);
+  // The menu button is gone with its card: the focus waits at the start of the content.
+  await expect(page.locator('#main-content')).toBeFocused();
 });
 
 test('closing the disconnect dialog gives the focus back to the menu button', async ({ page }) => {
-  // Reported in T-035 (Brief §6). This test turns red once it is fixed: delete this line then.
-  test.fail(true, 'the focus is lost when the dialog closes');
   await seedDemoData();
   await page.goto('/accounts');
   const actions = page.getByRole('button', { name: 'Acciones de Canal Luna' });
@@ -132,5 +132,11 @@ test('closing the disconnect dialog gives the focus back to the menu button', as
   const dialog = await openDisconnectDialog(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(actions).toBeFocused({ timeout: 3_000 });
+  await expectFocusRing(actions);
+
+  await openDisconnectDialog(page);
+  await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expectFocusRing(actions);
 });
