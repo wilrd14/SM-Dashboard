@@ -1,5 +1,6 @@
-import { PLATFORMS } from '@/modules/metrics/schemas';
+import { ESTIMATED_IMPRESSIONS, PLATFORMS } from '@/modules/metrics/schemas';
 import type { DashboardSeriesDay } from '@/modules/metrics/types';
+import { es } from '@/shared/lib/i18n/es';
 import type { Platform } from '@/shared/ui/platform-icon';
 
 type MetricValues = DashboardSeriesDay['total'];
@@ -7,6 +8,14 @@ type MetricValues = DashboardSeriesDay['total'];
 /** The four KPIs with a daily series; they pick the chart metric. */
 export const CHART_METRICS = ['followers', 'impressions', 'reach', 'engagements'] as const;
 export type ChartMetric = (typeof CHART_METRICS)[number];
+
+/** Name of a network in the chart, which says when its figures for the metric are estimated. */
+export function networkLabel(platform: Platform, metric: ChartMetric): string {
+  const name = es.platforms[platform];
+  return metric === 'impressions' && ESTIMATED_IMPRESSIONS.includes(platform)
+    ? es.metrics.estimated(name)
+    : name;
+}
 
 export type ChartRow = { date: string } & Partial<Record<Platform, number | null>>;
 

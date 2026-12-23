@@ -6,6 +6,7 @@ import {
   activeHighlight,
   chartPlatforms,
   CHART_METRICS,
+  networkLabel,
   toChartRows,
   trendOf,
   type ChartMetric,
@@ -17,7 +18,6 @@ import {
   formatExact,
   formatPercent,
 } from '@/modules/metrics/components/format';
-import { ESTIMATED_IMPRESSIONS } from '@/modules/metrics/schemas';
 import type { DashboardData } from '@/modules/metrics/types';
 import { es } from '@/shared/lib/i18n/es';
 import { LineChart } from '@/shared/ui/chart/line-chart';
@@ -104,10 +104,7 @@ export function DashboardOverview({
           xKey="date"
           series={platforms.map((platform) => ({
             key: platform,
-            label:
-              metric === 'impressions' && ESTIMATED_IMPRESSIONS.includes(platform)
-                ? es.metrics.estimated(es.platforms[platform])
-                : es.platforms[platform],
+            label: networkLabel(platform, metric),
             color: `var(--platform-${platform})`,
           }))}
           highlighted={activeHighlight(chosen, accounts, platforms)}
