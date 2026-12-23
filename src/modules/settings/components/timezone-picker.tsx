@@ -58,7 +58,7 @@ export function TimezonePicker({ value, zones }: Props) {
         placeholder={es.pages.settings.timezonePlaceholder}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        aria-controls="timezone-results"
+        aria-controls={matches.length > 0 ? 'timezone-results' : undefined}
         autoComplete="off"
       />
       {matches.length === 0 ? (

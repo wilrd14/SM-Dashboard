@@ -19,12 +19,6 @@ export async function useTheme(page: Page, baseURL: string | undefined, theme: T
  * Delete the entry when its defect is fixed.
  */
 const REPORTED = [
-  // T-035: the button shows "SM", which its accessible name does not contain.
-  { rule: 'label-content-name-mismatch', html: 'aria-label="Menú de usuario"' },
-  // T-035: the link shows "22 dic 2026" and its accessible name says "22/12/2026".
-  { rule: 'label-content-name-mismatch', html: 'aria-label="Publicado el ' },
-  // T-035: `aria-controls` points to the list, which is not rendered without results.
-  { rule: 'aria-valid-attr-value', html: 'id="timezone-search"' },
   // Not a defect: Radix hides the page while a menu is open and keeps the focus inside the menu
   // (checked in keyboard.spec.ts), but axe only recognizes that for dialogs.
   { rule: 'aria-hidden-focus', html: '<div class="flex min-h-dvh ' },

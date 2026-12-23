@@ -13,7 +13,7 @@ export const es = {
   },
   topbar: {
     notifications: 'Notificaciones',
-    userMenu: 'Menú de usuario',
+    userMenu: 'SM, menú de usuario',
     openSettings: 'Ajustes',
     signOut: 'Cerrar sesión',
   },
