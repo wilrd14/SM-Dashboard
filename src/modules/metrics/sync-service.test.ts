@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockProvider } from '@/modules/providers/mock';
 import { ProviderError, type SocialProvider } from '@/modules/providers/types';
 
+import type * as ReadRepository from './repository';
 import type * as DataRepository from './sync-data-repository';
 import type * as WriteRepository from './write-repository';
 
@@ -11,6 +12,7 @@ const repo = vi.hoisted(() => ({
   closeStaleSyncRuns: vi.fn<typeof WriteRepository.closeStaleSyncRuns>(),
   findSyncTarget: vi.fn<typeof WriteRepository.findSyncTarget>(),
   finishSyncRun: vi.fn<typeof WriteRepository.finishSyncRun>(),
+  getLastDaysRange: vi.fn<typeof ReadRepository.getLastDaysRange>(),
   isRunOpen: vi.fn<typeof WriteRepository.isRunOpen>(),
   listAccountsDueForSync: vi.fn<typeof WriteRepository.listAccountsDueForSync>(),
   markSynced: vi.fn<typeof DataRepository.markSynced>(),
@@ -28,6 +30,7 @@ const accounts = vi.hoisted(() => ({
 const notifications = vi.hoisted(() => ({ notify: vi.fn() }));
 const registry = vi.hoisted(() => ({ provider: undefined as SocialProvider | undefined }));
 
+vi.mock('./repository', () => repo);
 vi.mock('./write-repository', () => repo);
 vi.mock('./sync-data-repository', () => repo);
 vi.mock('@/modules/accounts/service', () => accounts);
@@ -63,6 +66,11 @@ beforeEach(() => {
   });
   repo.startSyncRun.mockResolvedValue({ runId: 'run-1', opened: true });
   repo.isRunOpen.mockResolvedValue(true);
+  // The user of these tests is in UTC.
+  repo.getLastDaysRange.mockImplementation(async (_userId, days, now = new Date()) => {
+    const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
+    return { from: isoDay(now.getTime() - (days - 1) * 86_400_000), to: isoDay(now.getTime()) };
+  });
   accounts.getValidTokens.mockResolvedValue({ ok: true, data: TOKENS });
 });
 

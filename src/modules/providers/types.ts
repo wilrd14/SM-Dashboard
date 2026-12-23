@@ -72,7 +72,10 @@ export interface SocialProvider {
     codeVerifier: string;
   }): Promise<AuthorizedAccount[]>;
   refreshTokens(tokens: TokenSet): Promise<TokenSet>;
-  /** `to` is the UTC day the sync started: totals that have no history are dated on it. */
+  /**
+   * `from` and `to` are days of the user's time zone. `to` is the day the sync started, but never
+   * after the current UTC day: totals that have no history are dated on it.
+   */
   fetchDailyMetrics(
     tokens: TokenSet,
     externalId: string,

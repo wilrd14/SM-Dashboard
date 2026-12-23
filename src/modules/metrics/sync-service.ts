@@ -7,6 +7,7 @@ import { es } from '@/shared/lib/i18n/es';
 import { errorReason, logger } from '@/shared/lib/logger';
 import { err, ok, type Result } from '@/shared/lib/result';
 
+import { getLastDaysRange } from './repository';
 import { markSynced, upsertDailyMetrics, upsertPostsWithSnapshots } from './sync-data-repository';
 import {
   claimManualSync,
@@ -41,10 +42,6 @@ export function postEngagements(metrics: ExternalPostData['metrics']): number | 
     (value): value is number => value !== undefined,
   );
   return parts.length === 0 ? null : parts.reduce((sum, value) => sum + value, 0);
-}
-
-function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
 }
 
 // Last value wins: one upsert statement cannot touch the same key twice.
@@ -83,11 +80,14 @@ async function fetchAndStore(
   const metricDays = firstSync ? FIRST_SYNC_DAYS : METRIC_DAYS;
   const postDays = firstSync ? FIRST_SYNC_DAYS : POST_DAYS;
 
+  const { from, to } = await getLastDaysRange(target.userId, metricDays, now);
+  const utcToday = now.toISOString().slice(0, 10);
   const daily = await provider.fetchDailyMetrics(
     tokens,
     target.externalId,
-    isoDay(new Date(now.getTime() - (metricDays - 1) * DAY_MS)),
-    isoDay(now),
+    from,
+    // East of UTC the user's day starts earlier, and Meta would get a range that is in the future.
+    to < utcToday ? to : utcToday,
   );
   await upsertDailyMetrics(
     target.id,
