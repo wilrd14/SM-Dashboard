@@ -10,7 +10,7 @@
   "workers_dev": false,
   "preview_urls": false,
   "triggers": { "crons": ["0 * * * *"] },
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID" }],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "bc9f1ffc943d4e31b2d54073aaaec707" }],
   // Everything else is a secret of the Worker (see README.md). Never write one here.
   "vars": {
     "APP_URL": "https://panel.wilrd14.dev",
