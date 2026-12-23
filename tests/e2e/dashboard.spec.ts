@@ -38,7 +38,7 @@ test('the scheduled sync fills the dashboard, and only with the right secret', a
   await page.reload();
   await expect(kpi(page, 'Impresiones')).toContainText('No disponible');
 
-  expect(await runCron(page)).toEqual({ processed: 1, succeeded: 1, failed: 0 });
+  expect(await runCron(page)).toEqual({ processed: 1, succeeded: 1, skipped: 0, failed: 0 });
   await page.reload();
   for (const label of ['Seguidores', 'Impresiones', 'Alcance', 'Interacciones']) {
     await expect(kpi(page, label)).toContainText(/\d/);
@@ -48,7 +48,7 @@ test('the scheduled sync fills the dashboard, and only with the right secret', a
   await expect(page.getByRole('row', { name: /Cuenta nueva/ })).toContainText(/\d\s%/);
 
   // Synced less than 6 hours ago: the next run leaves the account alone.
-  expect(await runCron(page)).toEqual({ processed: 0, succeeded: 0, failed: 0 });
+  expect(await runCron(page)).toEqual({ processed: 0, succeeded: 0, skipped: 0, failed: 0 });
 });
 
 test('KPIs add up every network and compare with the previous period', async ({ page }) => {

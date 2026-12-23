@@ -18,9 +18,9 @@ test('a revoked account asks to reconnect, notifies once and works again after i
     accessToken: 'revoked-fail-auth',
     lastSyncedAt: null,
   });
-  expect(await runCron(page)).toEqual({ processed: 1, succeeded: 0, failed: 1 });
+  expect(await runCron(page)).toEqual({ processed: 1, succeeded: 0, skipped: 0, failed: 1 });
   // It stops syncing, so there is no second notification either.
-  expect(await runCron(page)).toEqual({ processed: 0, succeeded: 0, failed: 0 });
+  expect(await runCron(page)).toEqual({ processed: 0, succeeded: 0, skipped: 0, failed: 0 });
 
   await page.goto('/dashboard');
   await expect(
@@ -82,7 +82,7 @@ test('a temporary failure notifies the owner but keeps the account active', asyn
   });
   await createAccount({ handle: 'sana', displayName: 'Cuenta sana', lastSyncedAt: null });
   // One failing account does not stop the other one.
-  expect(await runCron(page)).toEqual({ processed: 2, succeeded: 1, failed: 1 });
+  expect(await runCron(page)).toEqual({ processed: 2, succeeded: 1, skipped: 0, failed: 1 });
 
   await page.goto('/accounts');
   await expect(accountCard(page, 'Cuenta sana')).toContainText('Sincronizada hace');
