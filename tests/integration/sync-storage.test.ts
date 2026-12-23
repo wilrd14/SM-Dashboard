@@ -92,11 +92,14 @@ it('keeps the last metrics of a post when the network gives none, and updates th
       expect((await syncAccount(accountId, 'manual')).ok).toBe(true);
       expect(await stored()).toEqual(expected);
     }
-    // Neither does it lose those of a sync that was cut after storing them.
+    // Of a sync that was cut after storing them, only those that come again are replaced.
     await client`update sync_run set status = 'error' where social_account_id = ${accountId}`;
-    fetchPosts.mockResolvedValueOnce([post('a', 'four', {})]);
+    fetchPosts.mockResolvedValueOnce([post('a', 'four', {}), post('b', 'four', { likes: 9 })]);
     expect((await syncAccount(accountId, 'manual')).ok).toBe(true);
-    expect((await stored())[0]).toEqual({ caption: 'four', likes: [3] });
+    expect(await stored()).toEqual([
+      { caption: 'four', likes: [3] },
+      { caption: 'four', likes: [9] },
+    ]);
   } finally {
     fetchPosts.mockRestore();
   }
