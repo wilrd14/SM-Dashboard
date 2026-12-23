@@ -5,6 +5,7 @@ import { facebookProvider, instagramProvider } from './meta';
 import { mockProvider } from './mock';
 import { tiktokProvider } from './tiktok';
 import type { Platform, SocialProvider } from './types';
+import { xProvider } from './x';
 import { youtubeProvider } from './youtube';
 
 const providers = new Map<Platform, SocialProvider>([
@@ -13,6 +14,7 @@ const providers = new Map<Platform, SocialProvider>([
   ['facebook', facebookProvider],
   ['linkedin', linkedinProvider],
   ['tiktok', tiktokProvider],
+  ['x', xProvider],
 ]);
 
 function registerMock(): void {
