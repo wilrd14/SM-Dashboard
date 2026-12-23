@@ -96,8 +96,8 @@ async function storeSnapshots(
 
 /**
  * Upserts posts by `(account, external_id)` and adds one metrics snapshot per post at
- * `capturedAt` (snapshots are a history, so each run adds one, in place of the one stored by
- * the run it replaced).
+ * `capturedAt` (snapshots are a history, so each run adds one, in place of the ones
+ * stored by the runs that failed since the last successful one).
  */
 export async function upsertPostsWithSnapshots(
   accountId: string,

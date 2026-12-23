@@ -12,7 +12,7 @@ const { encryptSecret } = await import('@/shared/lib/crypto');
 const { getTokensForAccount } = await import('@/modules/accounts/repository');
 const { encryptTokens } = await import('@/modules/accounts/service');
 const { syncAccount } = await import('@/modules/metrics/sync-service');
-const { finishSyncRun } = await import('@/modules/metrics/write-repository');
+const { closeStaleSyncRuns, finishSyncRun } = await import('@/modules/metrics/write-repository');
 const { mockProvider } = await import('@/modules/providers/mock');
 const { ProviderError } = await import('@/modules/providers/types');
 const original = await vi.importActual<typeof import('@/modules/metrics/write-repository')>(
@@ -139,6 +139,48 @@ describe('reconnecting an account while an older run is open', () => {
       'error',
       'success',
     ]);
+  });
+
+  describe('after a finished sync and another one cut once it had stored its snapshots', () => {
+    const snapshotIds = async () => {
+      const rows = await client<{ id: string }[]>`select s.id from post_metric_snapshot s
+        join external_post p on p.id = s.external_post_id
+        where p.social_account_id = ${accountId}`;
+      return rows.map((row) => row.id);
+    };
+    const failingSync = async () => {
+      vi.spyOn(mockProvider, 'fetchDailyMetrics').mockRejectedValueOnce(new Error('offline'));
+      expect((await syncAccount(accountId, 'manual')).ok).toBe(false);
+    };
+
+    it.each([
+      ['the next sync closes it', async () => undefined],
+      ['the cron closes it', closeStaleSyncRuns],
+      ['the next sync closes it and fails', failingSync],
+    ])('leaves one snapshot of the cut one when %s', async (_label, close) => {
+      await syncAccount(accountId, 'cron');
+      const finished = await snapshotIds();
+      const lost = new Error('connection lost');
+      vi.mocked(finishSyncRun).mockRejectedValueOnce(lost).mockRejectedValueOnce(lost);
+      await expect(syncAccount(accountId, 'cron')).rejects.toThrow('connection lost');
+      const cut = (await snapshotIds()).filter((id) => !finished.includes(id));
+      expect(cut).toHaveLength(5);
+      await client`update sync_run set started_at = started_at - interval '11 minutes'
+        where social_account_id = ${accountId}`;
+      await client`update post_metric_snapshot set created_at = created_at - interval '11 minutes'
+        where id = any(${[...finished, ...cut]})`;
+
+      await close();
+      expect((await syncAccount(accountId, 'manual')).ok).toBe(true);
+      const stored = await snapshotIds();
+      expect(stored).toHaveLength(10);
+      expect(stored).toEqual(expect.arrayContaining(finished));
+      expect(stored.filter((id) => cut.includes(id))).toEqual([]);
+
+      // The sync that took its place is a finished one too: the next one keeps it.
+      await syncAccount(accountId, 'manual');
+      expect(await snapshotIds()).toEqual(expect.arrayContaining(stored));
+    });
   });
 
   it.each([
