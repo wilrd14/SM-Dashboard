@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { logger } from '@/shared/lib/logger';
+
 import { facebookProvider, instagramProvider } from '.';
 import insights from './__fixtures__/insights.json';
 import follows from './__fixtures__/page-follows.json';
@@ -118,6 +120,20 @@ describe('Page metrics that fail', () => {
     expect(await pageMetrics('2026-03-09', '2026-03-09')).toEqual([
       { date: '2026-03-09', followers: 13, impressions: undefined, profileViews: 63 },
     ]);
+    expect(vi.mocked(logger.warn).mock.calls).toEqual([
+      ['Page metric left out', { metric: 'page_media_view', reason: 'HTTP 400 code:100' }],
+    ]);
+  });
+
+  it.each([
+    ['Instagram', instagramMetrics],
+    ['Page', pageMetrics],
+  ])('fails when the %s answers have no `data`', async (_, fetchMetrics) => {
+    reply('/insights', { body: {} });
+    expect(await failure(fetchMetrics())).toMatchObject({
+      kind: 'permanent',
+      message: 'Unexpected response from Meta',
+    });
   });
 
   it('fails when Meta refuses all of them', async () => {

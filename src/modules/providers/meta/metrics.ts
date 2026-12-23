@@ -134,7 +134,11 @@ export async function fetchPageMetrics(
   );
   const refusals = answers.filter((answer) => answer instanceof ProviderError);
   if (refusals.length === PAGE_INSIGHTS.length) throw refusals[0];
-  const data = answers.flatMap((answer) => (answer instanceof ProviderError ? [] : answer));
+  const data = answers.flatMap((answer, index) => {
+    if (!(answer instanceof ProviderError)) return answer;
+    logger.warn('Page metric left out', { metric: PAGE_INSIGHTS[index], reason: answer.message });
+    return [];
+  });
   return [...metricRows(data, DAY_MS)]
     .filter(([date]) => date >= from && date <= to)
     .map(([date, row]) => ({

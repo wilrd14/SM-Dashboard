@@ -56,13 +56,17 @@ describe.each(NETWORKS)('$platform posts', ({ list, post, insights, views, fetch
 
   it('keeps a post whose insights Meta refuses, and all the others', async () => {
     replyWithPosts(7);
-    reply('/post-3/insights', { status: 400, body: { error: { code: 100 } } });
+    const message = `private text ${TOKENS.accessToken}`;
+    reply('/post-3/insights', { status: 400, body: { error: { code: 100, message } } });
     const result = await fetchPosts();
     expect(result).toHaveLength(7);
     expect(result[3]?.metrics.comments).toBe(2);
     expect(result.map(({ metrics }) => metrics.views)).toEqual(
       Array.from({ length: 7 }, (_, index) => (index === 3 ? undefined : views)),
     );
+    expect(vi.mocked(logger.warn).mock.calls).toEqual([
+      ['Meta post insights left out', { count: 1, reason: 'HTTP 400 code:100' }],
+    ]);
   });
 
   it.each([
@@ -134,6 +138,28 @@ describe.each(NETWORKS)('$platform posts', ({ list, post, insights, views, fetch
     expect(result?.externalId).toBe(post?.id);
     expect(result?.thumbnailUrl).toBeUndefined();
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps a post whose optional fields are not as expected', async () => {
+    const odd = {
+      ...{ caption: null, like_count: null, comments_count: 'many' },
+      ...{ message: null, attachments: { data: [null] }, shares: {} },
+      ...{ reactions: { summary: null }, comments: null },
+    };
+    reply(list, { body: { data: [{ ...post, ...odd, id: 'odd' }] } });
+    reply('/insights', { body: { data: [] } });
+    const [result] = await fetchPosts();
+    expect(result).toMatchObject({ externalId: 'odd', caption: undefined });
+    expect(Object.values(result?.metrics ?? {}).every((value) => value === undefined)).toBe(true);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('fails when a successful answer has no list', async () => {
+    reply(list, { body: {} });
+    expect(await failure(fetchPosts())).toMatchObject({
+      kind: 'permanent',
+      message: 'Unexpected response from Meta',
+    });
   });
 
   it('still fails when the answer is not a list', async () => {

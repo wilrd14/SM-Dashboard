@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { logger } from '@/shared/lib/logger';
 
+import { NoAccountsError } from '../errors';
 import {
   ProviderError,
   type AuthorizedAccount,
@@ -44,19 +45,18 @@ async function fetchInstagramProfile(id: string, accessToken: string): Promise<E
 
 /** The pages that can be connected. Fails with the reason when there are none. */
 function usablePages(pages: Page[], platform: 'instagram' | 'facebook') {
-  if (pages.length === 0) throw new ProviderError('permanent', 'Meta returned no Pages');
+  if (pages.length === 0) throw new NoAccountsError('Meta returned no Pages');
   // A Page listed without its token cannot be read.
   const readable = pages.flatMap(({ access_token: accessToken, ...page }) =>
     accessToken ? [{ ...page, accessToken }] : [],
   );
   if (readable.length === 0) {
-    throw new ProviderError('permanent', 'Meta returned no Page with an access token');
+    throw new NoAccountsError('Meta returned no Page with an access token');
   }
   if (platform === 'facebook') return readable;
   const linked = readable.filter((page) => page.instagram_business_account);
   if (linked.length === 0) {
-    throw new ProviderError(
-      'permanent',
+    throw new NoAccountsError(
       'No accessible Meta Page has a linked professional Instagram account',
     );
   }

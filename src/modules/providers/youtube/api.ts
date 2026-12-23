@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { NoAccountsError } from '../errors';
 import { providerFetch } from '../http';
 import { ProviderError } from '../types';
 
@@ -35,7 +36,7 @@ function translateApiError(error: unknown): unknown {
   }
   const { message, status } = error;
   if (message.includes('reason:youtubeSignupRequired')) {
-    return new ProviderError('permanent', NO_CHANNEL, { status, cause: error });
+    return new NoAccountsError(NO_CHANNEL, { status, cause: error });
   }
   if (status === 403) {
     return new ProviderError(kindOf403(message), message, { status, cause: error });

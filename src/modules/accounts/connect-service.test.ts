@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mockProvider } from '@/modules/providers/mock';
-import type { AuthorizedAccount, SocialProvider } from '@/modules/providers/types';
+import { NoAccountsError } from '@/modules/providers/errors';
+import {
+  ProviderError,
+  type AuthorizedAccount,
+  type SocialProvider,
+} from '@/modules/providers/types';
 
 import type { SocialAccountView } from './types';
 
@@ -197,11 +202,35 @@ describe('completeConnect', () => {
     expect(repo.upsertConnectedAccount).not.toHaveBeenCalled();
   });
 
-  it('answers oauth_failed when no account is returned or saved', async () => {
+  it.each([
+    ['provider_temporary', new ProviderError('temporary', 'private text')],
+    ['provider_temporary', new ProviderError('rate_limited', 'private text')],
+    ['provider_rejected', new ProviderError('auth', 'private text')],
+    ['provider_rejected', new ProviderError('permanent', 'private text')],
+    ['no_accounts', new NoAccountsError('private text')],
+  ])('answers %s when the exchange fails with %o', async (code, error) => {
+    const flow = await started();
+    exchangeCode.mockRejectedValueOnce(error);
+    expect(await completeConnect({ userId: 'user-1', platform: 'mock', ...flow })).toEqual({
+      ok: false,
+      error: code,
+    });
+    expect(repo.upsertConnectedAccount).not.toHaveBeenCalled();
+  });
+
+  it('answers no_accounts when the network returns none', async () => {
     const flow = await started();
     exchangeCode.mockResolvedValueOnce([]);
+    expect(await completeConnect({ userId: 'user-1', platform: 'mock', ...flow })).toEqual({
+      ok: false,
+      error: 'no_accounts',
+    });
+    expect(sync.syncAccount).not.toHaveBeenCalled();
+  });
+
+  it('answers oauth_failed when no account is saved', async () => {
+    const flow = await started();
     const failed = { ok: false, error: 'oauth_failed' };
-    expect(await completeConnect({ userId: 'user-1', platform: 'mock', ...flow })).toEqual(failed);
     repo.upsertConnectedAccount.mockRejectedValueOnce(new Error('database down'));
     expect(await completeConnect({ userId: 'user-1', platform: 'mock', ...flow })).toEqual(failed);
     expect(sync.syncAccount).not.toHaveBeenCalled();

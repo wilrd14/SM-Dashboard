@@ -1,4 +1,5 @@
 import { syncAccount } from '@/modules/metrics/sync-service';
+import { NoAccountsError } from '@/modules/providers/errors';
 import { getProvider } from '@/modules/providers/registry';
 import {
   ProviderError,
@@ -18,7 +19,7 @@ import {
 import { findAccountForUser, reconnectAccount, upsertConnectedAccount } from './repository';
 import { authorizedAccountSchema, callbackQuerySchema, platformSchema } from './schemas';
 import { encryptTokens } from './service';
-import type { ConnectOutcome } from './types';
+import type { ConnectErrorCode, ConnectOutcome } from './types';
 
 /** Fixed redirect URI derived from APP_URL (SYSTEM-ARCHITECTURE.md §10). */
 export function redirectUriFor(platform: Platform): string {
@@ -66,19 +67,35 @@ export async function startConnect(input: {
   return { ok: true, data: { authorizationUrl, cookieValue: sealOAuthState(payload) } };
 }
 
-/** Accounts the user authorized, without the invalid ones. Empty when the exchange fails. */
+/** Closed code for the screen: the text of the provider only goes to the log. */
+function exchangeErrorCode(error: unknown): ConnectErrorCode {
+  if (error instanceof NoAccountsError) {
+    return 'no_accounts';
+  }
+  if (!(error instanceof ProviderError)) {
+    return 'oauth_failed';
+  }
+  return error.kind === 'temporary' || error.kind === 'rate_limited'
+    ? 'provider_temporary'
+    : 'provider_rejected';
+}
+
+/** Accounts the user authorized, at least one, without the invalid ones. */
 async function exchange(
   provider: SocialProvider,
   code: string,
   payload: OAuthStatePayload,
-): Promise<AuthorizedAccount[]> {
+): Promise<ConnectOutcome<AuthorizedAccount[]>> {
   try {
     const authorized = await provider.exchangeCode({
       code,
       codeVerifier: payload.codeVerifier,
       redirectUri: redirectUriFor(provider.platform),
     });
-    return authorized.flatMap((account) => {
+    if (authorized.length === 0) {
+      return { ok: false, error: 'no_accounts' };
+    }
+    const valid = authorized.flatMap((account) => {
       const parsed = authorizedAccountSchema.safeParse(account);
       if (!parsed.success) {
         logger.warn('OAuth exchange returned an invalid account', { platform: provider.platform });
@@ -86,13 +103,14 @@ async function exchange(
       }
       return [parsed.data];
     });
+    return valid.length > 0 ? { ok: true, data: valid } : { ok: false, error: 'oauth_failed' };
   } catch (error) {
     logger.warn('OAuth code exchange failed', {
       platform: provider.platform,
       userId: payload.userId,
       reason: error instanceof ProviderError ? error.message : errorReason(error),
     });
-    return [];
+    return { ok: false, error: exchangeErrorCode(error) };
   }
 }
 
@@ -185,13 +203,13 @@ export async function completeConnect(input: {
     return { ok: false, error: 'oauth_denied' };
   }
   const authorized = await exchange(provider, query.data.code, payload);
-  if (authorized.length === 0) {
-    return { ok: false, error: 'oauth_failed' };
+  if (!authorized.ok) {
+    return authorized;
   }
   const { platform } = provider;
   const saved: ConnectOutcome<string[]> = payload.accountId
-    ? await saveReconnected(platform, input.userId, payload.accountId, authorized)
-    : { ok: true, data: await saveAccounts(platform, input.userId, authorized) };
+    ? await saveReconnected(platform, input.userId, payload.accountId, authorized.data)
+    : { ok: true, data: await saveAccounts(platform, input.userId, authorized.data) };
   if (!saved.ok) {
     return saved;
   }

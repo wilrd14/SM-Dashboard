@@ -1,3 +1,4 @@
+import { NoAccountsError } from '../errors';
 import {
   ProviderError,
   type DailyAccountMetrics,
@@ -49,7 +50,7 @@ function thumbnailUrl(thumbnails: Video['snippet']['thumbnails']): string | unde
 function firstChannel<Channel>(items: Channel[], missingMessage: string): Channel {
   const [channel] = items;
   if (!channel) {
-    throw new ProviderError('permanent', missingMessage);
+    throw new NoAccountsError(missingMessage);
   }
   return channel;
 }

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { NoAccountsError } from '../errors';
 import { youtubeProvider } from '.';
 import errors from './__fixtures__/errors.json';
 import token from './__fixtures__/token.json';
@@ -141,7 +142,9 @@ describe('OAuth', () => {
     ['youtubeSignupRequired', { status: 401, body: errors.noChannel }],
   ])('explains a Google account without a channel (%s)', async (_name, answer) => {
     reply('channels', answer);
-    expect(await failure(exchange())).toMatchObject({
+    const error = await failure(exchange());
+    expect(error).toBeInstanceOf(NoAccountsError);
+    expect(error).toMatchObject({
       kind: 'permanent',
       message: 'The Google account has no YouTube channel',
     });
