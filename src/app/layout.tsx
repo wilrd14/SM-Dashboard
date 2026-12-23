@@ -26,7 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html
       lang="es"
       // On mobile the fixed bottom bar must not cover what the browser scrolls to on focus.
-      className={`${geistSans.variable} ${geistMono.variable} h-full scroll-pb-16 antialiased md:scroll-pb-0`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full scroll-pb-20 antialiased md:scroll-pb-0`}
       suppressHydrationWarning
     >
       <head>

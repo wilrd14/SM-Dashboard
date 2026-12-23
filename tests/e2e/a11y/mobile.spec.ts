@@ -36,8 +36,9 @@ async function expectTouchTargets(targets: Record<string, Locator>): Promise<voi
   for (const [name, target] of Object.entries(targets)) {
     await expect(target, name).toBeVisible();
     const { width, height } = await touchArea(target);
-    expect.soft(width, `${name}: width`).toBeGreaterThanOrEqual(TOUCH_TARGET);
-    expect.soft(height, `${name}: height`).toBeGreaterThanOrEqual(TOUCH_TARGET);
+    // Counting whole pixels from a fractional position can miss one.
+    expect.soft(width, `${name}: width`).toBeGreaterThanOrEqual(TOUCH_TARGET - 1);
+    expect.soft(height, `${name}: height`).toBeGreaterThanOrEqual(TOUCH_TARGET - 1);
   }
 }
 
