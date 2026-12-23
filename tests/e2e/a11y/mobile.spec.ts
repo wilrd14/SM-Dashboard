@@ -74,6 +74,11 @@ test('account, dialog, posts and settings controls have a 44 px touch area', asy
   });
   const disconnect = page.getByRole('menuitem', { name: 'Desconectar' });
   await clickToOpen(actions, disconnect);
+  await expectTouchTargets({
+    'account detail option': page.getByRole('menuitem', { name: 'Ver detalle' }),
+    'reconnect option': page.getByRole('menuitem', { name: 'Reconectar' }),
+    'disconnect option': disconnect,
+  });
   await disconnect.click();
   const dialog = page.getByRole('dialog');
   await expectTouchTargets({
@@ -83,6 +88,13 @@ test('account, dialog, posts and settings controls have a 44 px touch area', asy
   });
 
   await page.goto('/accounts/not-an-id');
+  const settings = page.getByRole('menuitem', { name: 'Ajustes' });
+  await clickToOpen(page.getByRole('button', { name: /menú de usuario/i }), settings);
+  await expectTouchTargets({
+    'settings option': settings,
+    'sign out option': page.getByRole('menuitem', { name: 'Cerrar sesión' }),
+  });
+  await page.keyboard.press('Escape');
   await expectTouchTargets({ back: page.getByRole('link', { name: 'Volver a cuentas' }) });
 
   await page.goto('/posts');
@@ -131,6 +143,12 @@ test('the name of the app fits in the top bar next to the longest sync times', a
   await expect(page.getByRole('banner')).toContainText('hace un momento');
   await expect(name).toBeVisible();
   expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  // The time takes a second line to make room: in one line it would not fit.
+  const time = page.getByRole('button', { name: /^Estado de sincronización/ }).locator('> span');
+  const lines = await time
+    .last()
+    .evaluate((element) => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight));
+  expect(lines).toBe(2);
 });
 
 async function expectAboveBar(page: Page, notice: Locator): Promise<void> {

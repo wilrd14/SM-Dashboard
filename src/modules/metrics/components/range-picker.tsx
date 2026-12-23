@@ -1,15 +1,16 @@
 import Link from 'next/link';
 
-import { dashboardHref } from '@/modules/metrics/components/dashboard-url';
+import { dashboardHref, type DashboardSelection } from '@/modules/metrics/components/dashboard-url';
 import type { RangeDays } from '@/modules/metrics/types';
 import { es } from '@/shared/lib/i18n/es';
 import { cn } from '@/shared/ui/cn';
-import type { Platform } from '@/shared/ui/platform-icon';
 
 const RANGES: RangeDays[] = [7, 30, 90];
 
-/** 7 / 30 / 90 days as links, so the range lives in the URL. */
-export function RangePicker({ range, platforms }: { range: RangeDays; platforms: Platform[] }) {
+type RangePickerProps = DashboardSelection & { onChange: (range: RangeDays) => void };
+
+/** 7 / 30 / 90 days as links, so the range lives in the URL and can open in another tab. */
+export function RangePicker({ range, platforms, onChange }: RangePickerProps) {
   return (
     <nav
       aria-label={es.pages.dashboard.rangeLabel}
@@ -19,6 +20,11 @@ export function RangePicker({ range, platforms }: { range: RangeDays; platforms:
         <Link
           key={option}
           href={dashboardHref({ range: option, platforms })}
+          // Only for a navigation in this tab: the filters follow it before the URL does.
+          onNavigate={(event) => {
+            event.preventDefault();
+            onChange(option);
+          }}
           aria-current={option === range ? 'true' : undefined}
           className={cn(
             'touch-area inline-flex min-h-10 items-center rounded-control px-3 text-xs leading-4 font-medium whitespace-nowrap text-text-muted hover:text-text md:min-h-7',

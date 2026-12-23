@@ -2,41 +2,28 @@
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronDown } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useOptimistic, useTransition } from 'react';
 
-import { dashboardHref, togglePlatform } from '@/modules/metrics/components/dashboard-url';
-import type { RangeDays } from '@/modules/metrics/types';
+import { togglePlatform } from '@/modules/metrics/components/dashboard-url';
 import { es } from '@/shared/lib/i18n/es';
 import { buttonVariants } from '@/shared/ui/button';
 import { cn } from '@/shared/ui/cn';
 import { PlatformIcon, type Platform } from '@/shared/ui/platform-icon';
 
 type PlatformFilterProps = {
-  range: RangeDays;
   /** Selected networks; empty means all. */
   selected: Platform[];
   /** Networks the user has accounts on. */
   options: Platform[];
+  pending: boolean;
+  onChange: (platforms: Platform[]) => void;
 };
 
-/** Multi-select of networks; every change rewrites `?platforms=` in the URL. */
-export function PlatformFilter({ range, selected, options }: PlatformFilterProps) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  // Ahead of the URL while it changes, so the next click adds to this one instead of replacing it.
-  const [chosen, setChosen] = useOptimistic(selected);
+/** Multi-select of networks. */
+export function PlatformFilter({ selected, options, pending, onChange }: PlatformFilterProps) {
   const label =
-    chosen.length === 0
+    selected.length === 0
       ? es.pages.dashboard.allPlatforms
-      : es.pages.dashboard.somePlatforms(chosen.length);
-
-  const toggle = (platform: Platform) =>
-    startTransition(() => {
-      const platforms = togglePlatform(chosen, platform);
-      setChosen(platforms);
-      router.push(dashboardHref({ range, platforms }));
-    });
+      : es.pages.dashboard.somePlatforms(selected.length);
 
   return (
     <DropdownMenu.Root>
@@ -57,10 +44,10 @@ export function PlatformFilter({ range, selected, options }: PlatformFilterProps
           {options.map((platform) => (
             <DropdownMenu.CheckboxItem
               key={platform}
-              checked={chosen.includes(platform)}
+              checked={selected.includes(platform)}
               // Keep the menu open so several networks can be picked in a row.
               onSelect={(event) => event.preventDefault()}
-              onCheckedChange={() => toggle(platform)}
+              onCheckedChange={() => onChange(togglePlatform(selected, platform))}
               className="flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 text-sm leading-5 outline-none data-[highlighted]:bg-surface-2 md:min-h-9"
             >
               <span className="flex size-4 items-center justify-center">
