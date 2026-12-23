@@ -81,7 +81,7 @@ En local no hay tarea programada: las cuentas se sincronizan al conectarlas o co
 
 Los tests de integración necesitan `DATABASE_URL_TEST` en el entorno y **vacían las tablas** de esa base. Tiene que ser una base solo para tests, ya migrada.
 
-`npm run build:worker` copia al Worker los archivos `.env*` que encuentre. Por eso falla si los hay, y solo se despliega desde GitHub Actions, donde no existen.
+`npm run build:worker` se detiene si encuentra archivos `.env*`, porque OpenNext los copiaría al Worker con sus claves. Por eso solo se despliega desde GitHub Actions, donde no existen.
 
 ## Variables de entorno
 
@@ -174,7 +174,7 @@ En el repositorio, abre **Settings > Secrets and variables > Actions** y añade 
 
 #### 5. Primer despliegue
 
-En **Actions > Deploy > Run workflow**, elige `main`. Compila, aplica las migraciones en Neon y publica. El dominio lo crea el propio despliegue, así que `panel.wilrd14.dev` no debe tener antes un registro DNS.
+En **Actions > Deploy > Run workflow**, elige `main`. Compila, prueba el Worker compilado, aplica las migraciones en Neon y publica. El dominio lo crea el propio despliegue, así que `panel.wilrd14.dev` no debe tener antes un registro DNS.
 
 Hasta completar el paso 6, la app responde "SM-Dashboard no está bien configurado". Es lo esperado: sin configuración no deja entrar a nadie.
 
@@ -193,7 +193,7 @@ OpenNext considera experimental el soporte de `proxy.ts`, que comprueba el token
 
 #### Sincronización programada
 
-El Cron Trigger se ejecuta cada hora dentro del Worker y llama al endpoint `/api/cron/sync-metrics` sin salir a Internet. Cada ejecución sincroniza hasta 25 cuentas que lleven más de 6 horas sin actualizarse. Si falla, o si falla alguna cuenta, aparece como error en los registros del Worker.
+El Cron Trigger se ejecuta cada hora dentro del Worker y llama al endpoint `/api/cron/sync-metrics` sin salir a Internet. Cada ejecución sincroniza hasta 25 cuentas que lleven más de 6 horas sin actualizarse. Si falla alguna cuenta, sigue con las demás y deja un error en los registros del Worker. La ejecución solo figura como fallida si falla el endpoint entero.
 
 Un programador externo también puede llamar a `POST /api/cron/sync-metrics` con la cabecera `Authorization: Bearer <CRON_SECRET>`, pero Access lo bloquea. Haría falta una aplicación de Access para `panel.wilrd14.dev/api/cron/*` con una política **Bypass**, que deja esa ruta pública. Úsalo solo si el Cron Trigger no sirve.
 
