@@ -28,6 +28,9 @@ const CONNECT_ERROR_CODES: readonly ConnectErrorCode[] = [
   'not_configured',
   'oauth_denied',
   'oauth_failed',
+  'provider_temporary',
+  'provider_rejected',
+  'no_accounts',
   'account_mismatch',
   'not_found',
 ];

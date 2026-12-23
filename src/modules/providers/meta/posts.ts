@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { logger } from '@/shared/lib/logger';
 
-import type { ExternalPostData, TokenSet } from '../types';
+import type { ExternalPostData, ProviderError, TokenSet } from '../types';
 import { apiGet, inBatches, pagedGet, unlessPermanent } from './api';
 import {
   instagramMediaListSchema,
@@ -91,14 +91,23 @@ async function fetchPostInsights(
 }
 
 /** Adds the insights to each post. A post whose insights Meta refuses keeps its other data. */
-function withInsights(
+async function withInsights(
   posts: ExternalPostData[],
   fetchInsights: (postId: string) => Promise<PostMetrics>,
 ): Promise<ExternalPostData[]> {
-  return inBatches(posts, async (post) => {
-    const insights = await unlessPermanent(fetchInsights(post.externalId), () => ({}));
+  const refusals: ProviderError[] = [];
+  const result = await inBatches(posts, async (post) => {
+    const insights = await unlessPermanent(fetchInsights(post.externalId), (error) => {
+      refusals.push(error);
+      return {};
+    });
     return { ...post, metrics: { ...post.metrics, ...insights } };
   });
+  if (refusals[0]) {
+    const { message: reason } = refusals[0];
+    logger.warn('Meta post insights left out', { count: refusals.length, reason });
+  }
+  return result;
 }
 
 export async function fetchInstagramPosts(

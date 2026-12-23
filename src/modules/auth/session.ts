@@ -1,3 +1,4 @@
+import { io } from 'next/cache';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
@@ -29,7 +30,12 @@ export async function resolveSession(
 
 /** Returns the signed-in owner, or null when the request did not pass Cloudflare Access. */
 export async function getSession(): Promise<AuthSession | null> {
-  return resolveSession(await headers(), resolveAuthConfig(getEnv()));
+  const requestHeaders = await headers();
+  const config = resolveAuthConfig(getEnv());
+  // `headers()` also resolves in runtime prerenders, where the token check may not read the clock:
+  // https://nextjs.org/docs/app/api-reference/functions/io#synchronous-io-after-request-data
+  if (config.mode === 'cloudflare-access') await io();
+  return resolveSession(requestHeaders, config);
 }
 
 /**

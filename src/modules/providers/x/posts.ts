@@ -1,6 +1,6 @@
 import { logger } from '@/shared/lib/logger';
 
-import type { ExternalPostData } from '../types';
+import { ProviderError, type ExternalPostData } from '../types';
 import { apiGet } from './api';
 import { postsSchema, type XMedia, type XPost } from './schemas';
 
@@ -13,6 +13,7 @@ const MIN_PAGE_SIZE = 5;
 /**
  * X charges for each post read (0.005 USD, or 0.001 USD for the owner of the app), so a sync reads
  * at most the 50 newest: https://docs.x.com/x-api/getting-started/pricing
+ * The charge is by post, whatever its fields: https://docs.x.com/x-api/fundamentals/post-cap
  */
 const MAX_POSTS = 50;
 /** `exclude` can leave pages short or empty, so the number of posts alone does not end the loop. */
@@ -23,6 +24,13 @@ const MEDIA_TYPES = new Map<string, ExternalPostData['mediaType']>([
   ['video', 'video'],
   ['animated_gif', 'video'],
 ]);
+
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>' };
+
+/** X escapes these three in the text. In a single pass, so that `&amp;lt;` gives `&lt;`. */
+function decodeText(text: string): string {
+  return text.replace(/&(?:amp|lt|gt);/g, (entity) => ENTITIES[entity] ?? entity);
+}
 
 function mediaOf(post: XPost, media: Map<string, XMedia>) {
   const keys = post.attachments?.media_keys ?? [];
@@ -43,10 +51,12 @@ function toPost(post: XPost, media: Map<string, XMedia>): ExternalPostData {
   const metrics = post.public_metrics;
   const reposts = metrics?.repost_count ?? metrics?.retweet_count;
   const quotes = metrics?.quote_count;
+  // Over 280 characters `text` is cut and the note has all of it.
+  const text = post.note_post?.text || post.note_tweet?.text || post.text;
   return {
     externalId: post.id,
     publishedAt: post.created_at,
-    caption: post.text || undefined,
+    caption: text ? decodeText(text) : undefined,
     // Redirects to the post without needing the user name, which would cost another read.
     permalink: `https://x.com/i/web/status/${post.id}`,
     ...mediaOf(post, media),
@@ -78,7 +88,7 @@ export async function fetchPosts(
         max_results: String(remaining),
         start_time: since.toISOString(),
         exclude: 'replies,retweets',
-        'post.fields': 'attachments,created_at,public_metrics',
+        'post.fields': 'attachments,created_at,note_post,public_metrics',
         expansions: 'attachments.media_keys',
         'media.fields': 'type,url,preview_image_url',
         ...(nextToken ? { pagination_token: nextToken } : {}),
@@ -104,6 +114,9 @@ export async function fetchPosts(
   }
 
   if (skipped > 0) {
+    if (posts.length === 0) {
+      throw new ProviderError('permanent', 'X returned no valid posts');
+    }
     logger.warn('X posts without the required data skipped', { count: skipped });
   }
   return posts;

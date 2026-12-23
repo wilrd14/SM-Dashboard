@@ -162,6 +162,12 @@ export const es = {
         not_configured: 'Esta red aún no está configurada en este entorno.',
         oauth_denied: 'Cancelaste la conexión en la red social.',
         oauth_failed: 'No se pudo completar la conexión con la red. Inténtalo de nuevo.',
+        provider_temporary:
+          'La red tuvo un fallo temporal o llegó a su límite de uso. Prueba más tarde.',
+        provider_rejected:
+          'La red rechazó la conexión. Acepta todos los permisos al conectar o revisa la configuración de la app en la red.',
+        no_accounts:
+          'La red no autorizó ninguna cuenta. Comprueba que elegiste una; si es de Instagram, debe ser profesional y estar vinculada a una página de Facebook.',
         account_mismatch: 'Autorizaste una cuenta distinta a la que querías reconectar.',
         not_found: 'No encontramos la cuenta que querías reconectar.',
       },

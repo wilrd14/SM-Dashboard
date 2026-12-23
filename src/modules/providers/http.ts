@@ -85,7 +85,7 @@ const KNOWN_CODES = [
   'authenticatedUserAccountClosed|authenticatedUserAccountSuspended',
   // Google ErrorInfo, https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto
   'RATE_LIMIT_EXCEEDED|SERVICE_DISABLED|ACCESS_TOKEN_SCOPE_INSUFFICIENT',
-  'CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED',
+  'CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED|USER_PROJECT_DENIED',
   // LinkedIn OAuth, https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
   'invalid_redirect_uri|user_cancelled_login|user_cancelled_authorize',
   // LinkedIn OAuth, https://learn.microsoft.com/en-us/linkedin/shared/authentication/client-credentials-flow

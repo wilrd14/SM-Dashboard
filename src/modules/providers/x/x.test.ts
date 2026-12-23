@@ -129,7 +129,7 @@ describe('fetchRecentPosts', () => {
       max_results: '50',
       start_time: '2026-02-18T12:00:00.000Z',
       exclude: 'replies,retweets',
-      'post.fields': 'attachments,created_at,public_metrics',
+      'post.fields': 'attachments,created_at,note_post,public_metrics',
       expansions: 'attachments.media_keys',
       'media.fields': 'type,url,preview_image_url',
     };
@@ -171,6 +171,42 @@ describe('fetchRecentPosts', () => {
     reply('posts', { body: { data, meta: { next_token: 'a' } } }, page(100, 1));
     expect((await recentPosts()).map((post) => post.externalId)).toEqual([valid?.id, '100']);
     expect(pageSizes()).toEqual(['50', '46']);
+  });
+
+  it('fails when there are posts and none is valid', async () => {
+    const invalid = { data: [{ text: 'fixture' }, null], meta: {} };
+    reply('posts', { body: invalid });
+    expect(await failure(recentPosts())).toMatchObject({
+      kind: 'permanent',
+      message: 'X returned no valid posts',
+    });
+    // One valid post on a later page is enough.
+    reply('posts', { body: { ...invalid, meta: { next_token: 'a' } } }, page(100, 1));
+    expect(await recentPosts()).toHaveLength(1);
+  });
+
+  it.each([
+    ['Q&amp;A &lt;3 &gt; 2', 'Q&A <3 > 2'],
+    ['&amp;lt;', '&lt;'],
+    ['&quot; &#39; & <', '&quot; &#39; & <'],
+  ])('decodes the text %s once', async (text, caption) => {
+    const [valid] = posts1.data;
+    const data = [
+      { ...valid, text },
+      { ...valid, note_post: { text } },
+    ];
+    reply('posts', { body: { data, meta: {} } });
+    expect((await recentPosts()).map((post) => post.caption)).toEqual([caption, caption]);
+  });
+
+  it.each([
+    ['note_post', { note_post: { text: 'Texto completo' } }, 'Texto completo'],
+    ['note_tweet', { note_tweet: { text: 'Texto completo' } }, 'Texto completo'],
+    ['neither, because it is not as expected', { note_post: { text: null } }, 'Texto…'],
+  ])('takes the text of a long post from %s', async (_name, note, caption) => {
+    const [valid] = posts1.data;
+    reply('posts', { body: { data: [{ ...valid, text: 'Texto…', ...note }], meta: {} } });
+    expect((await recentPosts())[0]?.caption).toBe(caption);
   });
 
   it('keeps a post whose optional parts are null', async () => {

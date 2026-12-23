@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { logger } from '@/shared/lib/logger';
 
+import { NoAccountsError } from '../errors';
 import { facebookProvider, instagramProvider } from '.';
 import permissions from './__fixtures__/permissions.json';
 import { callsTo, failure, reply, setupFakeMeta } from './test-helpers';
@@ -87,6 +88,19 @@ it.each(['', 'not a url'])(
   },
 );
 
+it('connects every Page even if one has optional fields that are null', async () => {
+  const odd = { name: null, link: null, instagram_business_account: null };
+  reply('me/accounts', {
+    body: { data: [page(1, odd), page(2), page(3, { access_token: null })] },
+  });
+  reply('/ig-2', { body: { id: 'ig-2', username: 'two', name: null } });
+  const pages = await connect(facebookProvider);
+  expect(pages.map(({ profile }) => profile.displayName)).toEqual(['page-1', 'Page 2']);
+  const [instagram, ...others] = await connect(instagramProvider);
+  expect(instagram?.profile).toMatchObject({ externalId: 'ig-2', displayName: 'two' });
+  expect(others).toEqual([]);
+});
+
 describe('granted permissions', () => {
   function replyWithout(names: string[], status: string): void {
     const data = permissions.data.map((entry) =>
@@ -133,6 +147,13 @@ describe('granted permissions', () => {
 });
 
 describe('connecting without usable accounts', () => {
+  it('does not take an answer without a list for an empty one', async () => {
+    reply('me/accounts', { body: {} });
+    const error = await failure(connect(facebookProvider));
+    expect(error).toMatchObject({ kind: 'permanent', message: 'Unexpected response from Meta' });
+    expect(error).not.toBeInstanceOf(NoAccountsError);
+  });
+
   const noToken = { access_token: undefined };
   const noInstagram = { instagram_business_account: undefined };
 
@@ -159,6 +180,8 @@ describe('connecting without usable accounts', () => {
     ],
   ])('explains that %s', async (_, provider, data, message) => {
     reply('me/accounts', { body: { data } });
-    expect(await failure(connect(provider))).toMatchObject({ kind: 'permanent', message });
+    const error = await failure(connect(provider));
+    expect(error).toBeInstanceOf(NoAccountsError);
+    expect(error).toMatchObject({ kind: 'permanent', message });
   });
 });

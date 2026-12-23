@@ -16,6 +16,8 @@ const OWNER = 'accounts-connect@example.com';
 const env = loadEnv();
 const databaseUrl = env.DATABASE_URL_TEST ?? env.DATABASE_URL;
 process.env.DATABASE_URL = databaseUrl;
+// Fixed, because the tests compare whole URLs.
+process.env.APP_URL = 'http://localhost:3000';
 process.env.AUTH_MODE = 'local';
 process.env.OWNER_EMAIL = OWNER;
 process.env.ENABLE_MOCK_PROVIDER = 'true';

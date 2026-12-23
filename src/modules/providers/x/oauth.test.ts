@@ -159,6 +159,15 @@ describe('token endpoint errors', () => {
     expect(await failure(exchange())).toMatchObject({ kind, status: 400 });
   });
 
+  it.each([
+    [503, 'temporary'],
+    [429, 'rate_limited'],
+  ])('does not ask to reconnect for an HTTP %i with invalid_request', async (status, kind) => {
+    // The wait is over 10 s, so it fails without retrying.
+    reply('token', { status, body: errors.invalidRequest, headers: { 'retry-after': '600' } });
+    expect(await failure(refreshTokens(TOKENS))).toMatchObject({ kind, status });
+  });
+
   it('keeps the wait of a 429', async () => {
     const headers = { 'retry-after': '600' };
     reply('token', { status: 429, body: errors.tooManyRequests, headers });

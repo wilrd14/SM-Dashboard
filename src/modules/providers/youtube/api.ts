@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { NoAccountsError } from '../errors';
 import { providerFetch } from '../http';
 import { ProviderError } from '../types';
 
@@ -11,7 +12,7 @@ export const NO_CHANNEL = 'The Google account has no YouTube channel';
 const LIMIT_REASON =
   /\breason:(quotaExceeded|[a-zA-Z]*[lL]imitExceeded(Unreg)?|RATE_LIMIT_EXCEEDED)\b/;
 const PROJECT_REASON =
-  /\breason:(accessNotConfigured|SERVICE_DISABLED|CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED)\b/;
+  /\breason:(accessNotConfigured|SERVICE_DISABLED|CONSUMER_SUSPENDED|CONSUMER_INVALID|BILLING_DISABLED|GCP_SUSPENDED|USER_PROJECT_DENIED)\b/;
 const RECONNECT_REASON =
   /\breason:(insufficientPermissions|forbidden|ACCESS_TOKEN_SCOPE_INSUFFICIENT)\b/;
 
@@ -35,7 +36,7 @@ function translateApiError(error: unknown): unknown {
   }
   const { message, status } = error;
   if (message.includes('reason:youtubeSignupRequired')) {
-    return new ProviderError('permanent', NO_CHANNEL, { status, cause: error });
+    return new NoAccountsError(NO_CHANNEL, { status, cause: error });
   }
   if (status === 403) {
     return new ProviderError(kindOf403(message), message, { status, cause: error });
