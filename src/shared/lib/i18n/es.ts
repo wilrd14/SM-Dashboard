@@ -97,6 +97,9 @@ export const es = {
     affected: 'Cuentas con avisos:',
     justNow: 'hace un momento',
   },
+  toasts: {
+    region: 'Avisos',
+  },
   actions: {
     cancel: 'Cancelar',
     confirm: 'Confirmar',

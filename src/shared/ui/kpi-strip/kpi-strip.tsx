@@ -84,7 +84,7 @@ export function KpiStrip({ cells, selected, onSelect, comparison }: KpiStripProp
                   <button
                     type="button"
                     aria-label={es.metrics.whatIs(cell.label)}
-                    className="relative z-10 -m-1 inline-flex size-6 shrink-0 items-center justify-center rounded-control text-text-muted hover:text-text"
+                    className="touch-area z-10 -m-1 inline-flex size-6 shrink-0 items-center justify-center rounded-control text-text-muted hover:text-text"
                   >
                     <Info aria-hidden className="size-3.5" strokeWidth={1.5} />
                   </button>

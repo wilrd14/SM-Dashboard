@@ -3,6 +3,25 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Presses reach at least 44 px around a control on mobile, without changing how it looks. */
+@utility touch-area {
+  position: relative;
+
+  &::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, --spacing(11));
+    height: max(100%, --spacing(11));
+    translate: -50% -50%;
+    content: '';
+
+    @variant md {
+      display: none;
+    }
+  }
+}
+
 @theme inline {
   --color-bg: var(--color-bg);
   --color-surface: var(--color-surface);

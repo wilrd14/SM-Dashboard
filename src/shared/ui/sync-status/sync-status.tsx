@@ -56,7 +56,7 @@ export function SyncStatus({ accounts, now }: SyncStatusProps) {
               summary.tone === 'ok' ? 'bg-success' : 'bg-warning',
             )}
           />
-          <span className="whitespace-nowrap">
+          <span className="text-left md:whitespace-nowrap">
             <span className="sr-only">{es.syncStatus.label}: </span>
             {when === null ? (
               es.syncStatus.never

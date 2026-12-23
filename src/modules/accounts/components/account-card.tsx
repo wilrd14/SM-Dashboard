@@ -138,7 +138,7 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
           <div className="min-w-0">
             <Link
               href={detailHref}
-              className="block break-words text-sm font-medium leading-5 text-text hover:text-primary focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="touch-area block break-words text-sm font-medium leading-5 text-text hover:text-primary focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               {account.displayName}
             </Link>

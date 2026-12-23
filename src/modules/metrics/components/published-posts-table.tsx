@@ -222,7 +222,7 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
                   <tr key={item.postId} className="hover:bg-surface-2">
                     <td className="whitespace-nowrap px-4 py-4">
                       <Link
-                        className="rounded-control focus-visible:outline-2 focus-visible:outline-focus"
+                        className="touch-area rounded-control focus-visible:outline-2 focus-visible:outline-focus"
                         aria-label={post.publishedAt(dateFormat.format(item.publishedAt))}
                         href={item.permalink}
                         target="_blank"
@@ -239,7 +239,7 @@ export function PublishedPostsTable({ data, accounts, timeZone }: Props) {
                     </td>
                     <td className="max-w-[280px] truncate px-4 py-4">
                       <Link
-                        className="rounded-control focus-visible:outline-2 focus-visible:outline-focus"
+                        className="touch-area rounded-control focus-visible:outline-2 focus-visible:outline-focus"
                         href={item.permalink}
                         target="_blank"
                         rel="noreferrer"
