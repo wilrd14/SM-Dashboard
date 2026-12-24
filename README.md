@@ -154,7 +154,7 @@ Antes, contrata el plan Workers Paid: el gratuito da 10 ms de CPU por petición 
 
 1. En el panel de Cloudflare, abre **Hyperdrive** y crea una configuración con la cadena de Neon.
 2. **Desactiva la caché de consultas.** Con ella, la app podría mostrar datos anteriores al último cambio.
-3. Copia el identificador y ponlo en `wrangler.jsonc`, en lugar de `REPLACE_WITH_HYPERDRIVE_ID`. No es un secreto. Súbelo a `main`.
+3. Copia el identificador y ponlo en `wrangler.jsonc`, como `id` de `hyperdrive`. No es un secreto. Súbelo a `main`.
 
 #### 3. Cloudflare Access
 
@@ -180,7 +180,7 @@ Hasta completar el paso 6, la app responde "SM-Dashboard no está bien configura
 
 #### 6. Secretos del Worker
 
-En **Workers & Pages > sm-dashboard-panel > Settings > Variables and Secrets**, añade con el tipo **Secret** cada variable marcada como "Secreto del Worker" en la tabla de arriba. Genera valores nuevos para `TOKEN_ENCRYPTION_KEY` y `CRON_SECRET`, y guárdalos en un gestor de contraseñas. Los siguientes despliegues los conservan.
+En **Workers & Pages > sm-dashboard-panel > Settings > Variables and Secrets**, añade con el tipo **Secret** cada variable marcada como "Secreto del Worker" en la tabla de arriba. Genera valores nuevos para `TOKEN_ENCRYPTION_KEY` y `CRON_SECRET`, y guárdalos en un gestor de contraseñas. Si copias a Neon datos que ya tenías, usa la misma `TOKEN_ENCRYPTION_KEY` con la que se cifraron; con otra habría que reconectar todas las cuentas. Los siguientes despliegues los conservan.
 
 #### 7. Comprobar
 
