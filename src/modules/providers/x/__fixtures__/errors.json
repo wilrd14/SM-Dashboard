@@ -1,0 +1,62 @@
+{
+  "unauthorized": {
+    "title": "Unauthorized",
+    "type": "about:blank",
+    "status": 401,
+    "detail": "Unauthorized fixture-access"
+  },
+  "legacyUnauthorized": {
+    "errors": [{ "message": "Invalid or expired token fixture-access", "code": 89 }]
+  },
+  "creditsDepleted": {
+    "title": "Credits Depleted",
+    "type": "https://api.x.com/2/problems/credits-depleted",
+    "detail": "The account has no credits left. fixture-access",
+    "billing_url": "https://console.x.com"
+  },
+  "missingScopes": {
+    "title": "Forbidden",
+    "type": "https://api.x.com/2/problems/missing-scopes",
+    "detail": "Missing required OAuth2 scopes. fixture-access",
+    "missing_scopes": ["tweet.read"]
+  },
+  "clientForbidden": {
+    "title": "Client Forbidden",
+    "type": "https://api.x.com/2/problems/client-forbidden",
+    "detail": "The app is not enrolled. fixture-access",
+    "reason": "client-not-enrolled"
+  },
+  "tooManyRequests": {
+    "title": "Too Many Requests",
+    "type": "about:blank",
+    "status": 429,
+    "detail": "Rate limit exceeded. fixture-access"
+  },
+  "resourceNotFound": {
+    "errors": [
+      {
+        "resource_id": "2244994945",
+        "resource_type": "user",
+        "title": "Not Found Error",
+        "detail": "Could not find user fixture-access",
+        "type": "https://api.x.com/2/problems/resource-not-found"
+      }
+    ]
+  },
+  "invalidGrant": {
+    "error": "invalid_grant",
+    "error_description": "The token fixture-refresh was rejected."
+  },
+  "invalidRequest": {
+    "error": "invalid_request",
+    "error_description": "The token fixture-refresh was invalid."
+  },
+  "invalidClient": {
+    "error": "invalid_client",
+    "error_description": "Wrong credentials fixture-secret."
+  },
+  "unauthorizedClient": {
+    "error": "unauthorized_client",
+    "error_description": "Missing valid authorization header."
+  }
+}

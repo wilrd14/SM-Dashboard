@@ -45,6 +45,40 @@ describe('PublishedPostsTable', () => {
     expect(html).toContain('name="platforms"');
     expect(html).toContain('name="accountId"');
     expect(html).toContain('Página 2 de 2');
+    expect(html).toContain('role="group" aria-label="Publicaciones" tabindex="0"');
+  });
+
+  it('names each date link with the date it shows', () => {
+    const html = renderToStaticMarkup(
+      <PublishedPostsTable data={data} accounts={[]} timeZone="UTC" />,
+    );
+    expect(html).toMatch(/aria-label="Publicado el 19 dic 2026"[^>]*>19 dic 2026</);
+  });
+
+  it('aligns the rate header with its values, on the right', () => {
+    const html = renderToStaticMarkup(
+      <PublishedPostsTable data={data} accounts={[]} timeZone="UTC" />,
+    );
+    const headers = [...html.matchAll(/<th [^>]*>/g)].map(([tag]) => tag.includes('text-right'));
+    expect(headers).toEqual([false, false, false, true, true, true]);
+  });
+
+  it('gives no address to a page button that leads nowhere', () => {
+    const buttons = (page: number) => {
+      const html = renderToStaticMarkup(
+        <PublishedPostsTable data={{ ...data, page }} accounts={[]} timeZone="UTC" />,
+      );
+      return ['Página anterior', 'Página siguiente'].map(
+        (name) => html.match(new RegExp(`<[^>]*aria-label="${name}"[^>]*>`))?.[0] ?? '',
+      );
+    };
+    const [previous, next] = buttons(2);
+    expect(previous).toContain('page=1"');
+    expect(previous).not.toContain('aria-disabled');
+    expect(next).toMatch(/^<span role="link" aria-disabled="true"/);
+    expect(next).not.toContain('href');
+    expect(buttons(1)[0]).not.toContain('href');
+    expect(buttons(1)[1]).toContain('page=2"');
   });
 
   it('renders an empty state without a table', () => {
@@ -85,8 +119,21 @@ describe('PublishedPostsTable', () => {
     );
     expect(html).toContain('<form');
     expect(html).toContain('Ninguna publicación coincide con estos filtros.');
-    expect(html).toContain('Quitar filtros');
-    expect(html).toContain('href="/posts"');
+    const reset = html.match(/<a [^>]*href="\/posts"[^>]*>Quitar filtros<\/a>/)?.[0];
+    expect(reset).toContain('min-h-11');
+  });
+
+  it('says that a page past the last one does not exist and links to the last one', () => {
+    const html = renderToStaticMarkup(
+      <PublishedPostsTable data={{ ...data, items: [], page: 9 }} accounts={[]} timeZone="UTC" />,
+    );
+    expect(html).toContain('Esta página no existe.');
+    expect(html).toContain('La lista solo tiene 2 páginas.');
+    expect(html).toContain(
+      'href="/posts?platforms=instagram&amp;sort=date&amp;dir=desc&amp;page=2"',
+    );
+    expect(html).not.toContain('Aún no hay publicaciones sincronizadas');
+    expect(html).not.toContain('Ninguna publicación coincide con estos filtros.');
   });
 
   it('uses the user timezone for dates and links the excerpt to the original post', () => {

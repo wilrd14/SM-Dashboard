@@ -4,6 +4,9 @@ import type { PostSort } from '@/modules/metrics/posts-repository';
 import type { Platform } from '@/modules/metrics/repository';
 import type { RangeDays } from '@/modules/metrics/types';
 
+// Browsers load this file too, and Zod's faster mode tries `eval`, which the CSP reports.
+z.config({ jitless: true });
+
 /** Range used when `range` is missing or not 7, 30 or 90 (PRD RF-05, T-016). */
 export const DEFAULT_RANGE: RangeDays = 30;
 
@@ -22,6 +25,9 @@ const PLATFORM_KEYS: Record<Platform, true> = {
 };
 
 export const PLATFORMS = Object.keys(PLATFORM_KEYS) as Platform[];
+
+/** Networks that only give a total per post: their daily impressions are what those totals grow. */
+export const ESTIMATED_IMPRESSIONS: Platform[] = ['tiktok', 'x'];
 
 const platformSchema = z.enum(PLATFORMS);
 

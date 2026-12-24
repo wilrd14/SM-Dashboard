@@ -1,0 +1,8 @@
+{
+  "kind": "youtube#playlistItemListResponse",
+  "nextPageToken": "PAGE4",
+  "pageInfo": { "totalResults": 6, "resultsPerPage": 50 },
+  "items": [
+    { "contentDetails": { "videoId": "video-old2", "videoPublishedAt": "2025-12-01T10:00:00Z" } }
+  ]
+}

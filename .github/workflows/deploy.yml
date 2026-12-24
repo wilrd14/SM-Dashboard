@@ -1,0 +1,90 @@
+name: Deploy
+
+# Only by hand, from main. Secrets and steps: README.md, "Desplegar en Cloudflare".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Only for the check of the Worker before it is published.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: sm_dashboard
+          POSTGRES_PASSWORD: sm_dashboard
+          POSTGRES_DB: sm_dashboard
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sm_dashboard -d sm_dashboard"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the configuration
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          if grep -q REPLACE_WITH wrangler.jsonc; then fail "Set the Hyperdrive id in wrangler.jsonc"; fi
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || fail "Missing secret CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || fail "Missing secret CLOUDFLARE_ACCOUNT_ID"
+          case "$DATABASE_URL" in
+            '') fail "Missing secret NEON_DATABASE_URL" ;;
+            *-pooler.*) fail "NEON_DATABASE_URL must be the direct connection, without -pooler" ;;
+          esac
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # `env.ts` requires these values to load, but the build neither uses nor stores them.
+      - name: Build the Worker
+        env:
+          DATABASE_URL: postgresql://build:build@localhost:5432/build
+          APP_URL: https://panel.wilrd14.dev
+          TOKEN_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          CRON_SECRET: build-only
+        run: npm run build:worker
+
+      # `prepare-database.ts` creates and migrates `sm_dashboard_e2e` in the local Postgres.
+      - name: Check the built Worker
+        env:
+          DATABASE_URL: postgresql://sm_dashboard:sm_dashboard@localhost:5432/sm_dashboard_e2e
+        run: node tests/e2e/support/prepare-database.ts && node tests/worker/smoke.ts
+
+      # Straight to Neon: migrations need a session of their own, which Hyperdrive does not give.
+      - name: Migrate the database
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          APP_URL: https://panel.wilrd14.dev
+          TOKEN_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          CRON_SECRET: build-only
+        run: npm run db:migrate
+
+      - name: Deploy the Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The command starts a local copy of the bindings, which does not start without this value.
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://build:build@localhost:5432/build
+        run: npx opennextjs-cloudflare deploy

@@ -16,7 +16,7 @@ const TOKENS = [
   '--color-warning',
   '--color-danger',
   '--color-focus',
-  '--color-chart-muted',
+  '--color-overlay',
   '--platform-instagram',
   '--platform-facebook',
   '--platform-x',
@@ -34,5 +34,17 @@ describe('tokens.css', () => {
   it.each(TOKENS)('defines %s in light and dark themes', (token) => {
     expect(light).toContain(`${token}:`);
     expect(dark).toContain(`${token}:`);
+  });
+
+  it('turns every animation off with reduced motion', () => {
+    const reduced = css.slice(css.indexOf('(prefers-reduced-motion: reduce)'));
+    const animations = [...css.matchAll(/(--animate-[\w-]+): (?!none)/g)].map((match) => match[1]);
+    expect(animations.length).toBeGreaterThan(0);
+    for (const name of animations) expect(reduced).toContain(`${name}: none;`);
+  });
+
+  it('darkens the page behind dialogs in both themes', () => {
+    expect(light).toMatch(/--color-overlay: rgb\(0 0 0 \//);
+    expect(dark).toMatch(/--color-overlay: rgb\(0 0 0 \//);
   });
 });

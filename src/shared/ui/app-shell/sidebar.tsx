@@ -1,19 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 
 import { es } from '@/shared/lib/i18n/es';
 import { isActivePath, SIDEBAR_ITEMS } from '@/shared/ui/app-shell/nav-items';
+import { useNavPathname } from '@/shared/ui/app-shell/nav-pathname';
 import { cn } from '@/shared/ui/cn';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 export function Sidebar() {
-  const pathname = usePathname();
+  const pathname = useNavPathname();
 
   return (
-    <aside className="hidden h-dvh shrink-0 border-r border-border bg-surface md:flex md:w-16 md:flex-col lg:w-60">
-      <div className="flex h-14 items-center px-3 lg:px-4">
+    <aside className="sticky top-0 hidden h-dvh shrink-0 overflow-x-hidden overflow-y-auto border-r border-border bg-surface md:flex md:w-16 md:flex-col lg:w-60">
+      <div className="flex h-14 shrink-0 items-center px-3 lg:px-4">
         <span className="truncate text-sm font-medium leading-5 text-text lg:inline">
           <span className="lg:hidden">SM</span>
           <span className="hidden lg:inline">{es.appName}</span>

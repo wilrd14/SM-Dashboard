@@ -1,21 +1,23 @@
-import { Download, Plug } from 'lucide-react';
+import type { Metadata } from 'next';
+import { Plug } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { listAccounts } from '@/modules/accounts/service';
 import { requireUser } from '@/modules/auth/session';
 import { AccountsTable } from '@/modules/metrics/components/accounts-table';
+import { DashboardFilters } from '@/modules/metrics/components/dashboard-filters';
 import { DashboardOverview } from '@/modules/metrics/components/dashboard-overview';
 import { formatPeriod } from '@/modules/metrics/components/format';
 import { LoadError } from '@/modules/metrics/components/load-error';
-import { PlatformFilter } from '@/modules/metrics/components/platform-filter';
-import { RangePicker } from '@/modules/metrics/components/range-picker';
 import { ReauthBanners } from '@/modules/metrics/components/reauth-banners';
 import { PLATFORMS } from '@/modules/metrics/schemas';
 import { getDashboard } from '@/modules/metrics/service';
 import { es } from '@/shared/lib/i18n/es';
-import { Button, buttonVariants } from '@/shared/ui/button';
+import { buttonVariants } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
+
+export const metadata: Metadata = { title: es.pages.dashboard.title };
 
 type DashboardPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -71,19 +73,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </h1>
           <p className="font-mono text-xs leading-4 text-text-muted">{period}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <RangePicker range={range} platforms={platforms} />
-          <PlatformFilter
-            range={range}
-            selected={platforms}
-            options={PLATFORMS.filter((platform) => owned.has(platform))}
-          />
-          {/* Export arrives with T-032. */}
-          <Button variant="secondary" size="sm" disabled className="min-h-11 md:min-h-8">
-            <Download aria-hidden className="size-4" strokeWidth={1.5} />
-            {es.pages.dashboard.exportCsv}
-          </Button>
-        </div>
+        <DashboardFilters
+          range={range}
+          platforms={platforms}
+          options={PLATFORMS.filter((platform) => owned.has(platform))}
+          to={current.to}
+        />
       </header>
       <ReauthBanners accounts={accounts.filter((account) => account.status === 'needs_reauth')} />
       <DashboardOverview

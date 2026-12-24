@@ -1,0 +1,35 @@
+{
+  "paging": { "count": 10, "start": 0 },
+  "elements": [
+    {
+      "timeRange": { "start": 1773532800000, "end": 1773619200000 },
+      "totalShareStatistics": {
+        "clickCount": 5,
+        "engagement": 0.02,
+        "likeCount": 3,
+        "commentCount": 1,
+        "shareCount": 1,
+        "impressionCount": 331,
+        "uniqueImpressionsCounts": 203
+      },
+      "organizationalEntity": "urn:li:organization:1001"
+    },
+    {
+      "timeRange": { "start": 1773619200000, "end": 1773705600000 },
+      "totalShareStatistics": {
+        "clickCount": 0,
+        "engagement": 0,
+        "likeCount": 0,
+        "commentCount": 0,
+        "shareCount": 0,
+        "impressionCount": 0
+      },
+      "organizationalEntity": "urn:li:organization:1001"
+    },
+    {
+      "timeRange": { "start": 1773360000000, "end": 1773446400000 },
+      "totalShareStatistics": { "impressionCount": 99 },
+      "organizationalEntity": "urn:li:organization:1001"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "id": "1900000000000000002",
+      "text": "Un GIF https://t.co/fixture2",
+      "created_at": "2026-03-16T10:00:00.000Z",
+      "attachments": { "media_keys": ["16_3"] }
+    },
+    {
+      "id": "1900000000000000001",
+      "text": "Varias fotos https://t.co/fixture1",
+      "created_at": "2026-03-15T10:00:00.000Z",
+      "attachments": { "media_keys": ["3_4", "3_5"] }
+    }
+  ],
+  "includes": {
+    "media": [
+      {
+        "media_key": "16_3",
+        "type": "animated_gif",
+        "preview_image_url": "https://example.com/gif-3.jpg"
+      },
+      { "media_key": "3_5", "type": "photo", "url": "https://example.com/photo-5.jpg" },
+      { "media_key": "3_4", "type": "photo", "url": "https://example.com/photo-4.jpg" }
+    ]
+  },
+  "meta": {
+    "result_count": 2,
+    "newest_id": "1900000000000000002",
+    "oldest_id": "1900000000000000001"
+  }
+}

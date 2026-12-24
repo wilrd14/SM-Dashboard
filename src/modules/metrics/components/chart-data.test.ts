@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  activeHighlight,
   chartPlatforms,
   defaultHighlight,
   hasChartData,
+  networkLabel,
   toChartRows,
   trendOf,
 } from '@/modules/metrics/components/chart-data';
@@ -40,7 +42,21 @@ describe('toChartRows', () => {
 
 describe('chartPlatforms', () => {
   it('lists the networks with data in the canonical order', () => {
-    expect(chartPlatforms(series)).toEqual(['instagram', 'x']);
+    expect(chartPlatforms(series, 'impressions')).toEqual(['instagram', 'x']);
+  });
+
+  it('leaves out the networks without data in the metric and keeps a reported zero', () => {
+    const day: DashboardSeriesDay = {
+      date: '2026-12-01',
+      total: metrics(0),
+      platforms: [
+        { platform: 'youtube', ...metrics(0) },
+        { platform: 'tiktok', ...metrics(null), followers: 50 },
+      ],
+    };
+    expect(chartPlatforms([day], 'impressions')).toEqual(['youtube']);
+    expect(chartPlatforms([day], 'followers')).toEqual(['tiktok']);
+    expect(chartPlatforms([day], 'reach')).toEqual([]);
   });
 });
 
@@ -78,6 +94,24 @@ describe('defaultHighlight', () => {
   });
 });
 
+describe('activeHighlight', () => {
+  const accounts = [
+    { platform: 'tiktok' as const, followers: 50 },
+    { platform: 'youtube' as const, followers: 7 },
+  ];
+
+  it('picks the default again for every metric until the user chooses', () => {
+    expect(activeHighlight(null, accounts, ['youtube'])).toBe('youtube');
+    expect(activeHighlight(null, accounts, ['tiktok', 'youtube'])).toBe('tiktok');
+    expect(activeHighlight(null, accounts, [])).toBeNull();
+  });
+
+  it('keeps the choice of the user only while that network is charted', () => {
+    expect(activeHighlight('youtube', accounts, ['tiktok', 'youtube'])).toBe('youtube');
+    expect(activeHighlight('tiktok', accounts, ['youtube'])).toBe('youtube');
+  });
+});
+
 describe('trendOf', () => {
   it('compares the second half of the range with the first', () => {
     expect(trendOf([10, 10, 20, 20])).toBe('up');
@@ -87,5 +121,15 @@ describe('trendOf', () => {
 
   it('is flat without data', () => {
     expect(trendOf([null, null])).toBe('flat');
+  });
+});
+
+describe('networkLabel', () => {
+  it('marks as estimated only the impressions of the networks that do not give them', () => {
+    expect(networkLabel('tiktok', 'impressions')).toBe('TikTok (estimado)');
+    expect(networkLabel('youtube', 'impressions')).toBe('YouTube');
+    for (const metric of ['followers', 'reach', 'engagements'] as const) {
+      expect(networkLabel('tiktok', metric)).toBe('TikTok');
+    }
   });
 });

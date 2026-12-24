@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isValidTimeZone, localDateTimeToUtc } from '@/shared/lib/dates';
+import { formatRelativeTime, isValidTimeZone, localDateTimeToUtc } from '@/shared/lib/dates';
 
 describe('dates', () => {
   it('validates IANA time zones', () => {
@@ -29,5 +29,20 @@ describe('local time without seconds', () => {
     expect(localDateTimeToUtc('2026-01-15T12:00', 'UTC').toISOString()).toBe(
       '2026-01-15T12:00:00.000Z',
     );
+  });
+});
+
+describe('formatRelativeTime', () => {
+  const NOW = new Date('2026-12-20T12:00:00Z');
+
+  it.each([
+    [0, 'hace un momento'],
+    [0.25, 'hace un momento'],
+    [12, 'hace 12 min'],
+    [120, 'hace 2 h'],
+    [150, 'hace 2 h'],
+    [60 * 24 * 3, 'hace 3 d'],
+  ])('%d minutes ago → %s', (minutes, expected) => {
+    expect(formatRelativeTime(new Date(NOW.getTime() - minutes * 60_000), NOW)).toBe(expected);
   });
 });

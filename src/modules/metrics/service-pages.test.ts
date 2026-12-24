@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as PostsRepository from '@/modules/metrics/posts-repository';
 import type * as Repository from '@/modules/metrics/repository';
-import { getAccountDetail, getPublishedPosts } from '@/modules/metrics/service';
+import { getAccountDetail, getMetricsExport, getPublishedPosts } from '@/modules/metrics/service';
 
 type MetricValues = Repository.MetricValues;
 
@@ -162,5 +162,31 @@ describe('getPublishedPosts', () => {
       { by: 'date', direction: 'desc' },
       1,
     );
+  });
+});
+
+describe('getMetricsExport', () => {
+  it('returns every account and day, with empty days and the daily rate', async () => {
+    const range = { from: '2026-12-19', to: '2026-12-20' };
+    repo.getAccountsSummary.mockResolvedValue([
+      account(ACCOUNT_ID, {}),
+      account(OTHER_ACCOUNT_ID, {}),
+    ]);
+    repo.getAccountSeries.mockImplementation(async (_userId, accountId) =>
+      accountId === ACCOUNT_ID ? [{ ...EMPTY, date: range.to, reach: 100, engagements: 5 }] : [],
+    );
+
+    const rows = await getMetricsExport(USER_ID, range, ['instagram']);
+
+    expect(rows.map((item) => [item.date, item.reach, item.engagementRate])).toEqual([
+      ['2026-12-19', null, null],
+      ['2026-12-20', 100, 0.05],
+      ['2026-12-19', null, null],
+      ['2026-12-20', null, null],
+    ]);
+    expect(rows[0]).toMatchObject({ platform: 'instagram', displayName: 'Demo' });
+    expect(repo.getAccountsSummary).toHaveBeenCalledWith(USER_ID, range.from, range.to, [
+      'instagram',
+    ]);
   });
 });

@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import { getDashboard, getPublishedPosts } from '@/modules/metrics/service';
 import { PublishedPostsTable } from '@/modules/metrics/components/published-posts-table';
 import { getSession } from '@/modules/auth/session';
 import { es } from '@/shared/lib/i18n/es';
+
+export const metadata: Metadata = { title: es.pages.posts.title };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

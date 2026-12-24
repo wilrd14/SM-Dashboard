@@ -18,7 +18,13 @@ export function fieldDescribedBy(id: string, hint?: string, error?: string): str
 export function Field({ id, label, hint, error, children }: FieldProps) {
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
+      {/* The gap below belongs to the label too: together with the control they are over 44 px. */}
+      <Label
+        htmlFor={id}
+        className="relative after:absolute after:inset-x-0 after:top-full after:h-1"
+      >
+        {label}
+      </Label>
       {children}
       {hint ? (
         <p id={`${id}-hint`} className="text-xs leading-4 text-text-muted">

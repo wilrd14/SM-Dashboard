@@ -11,7 +11,7 @@ import { SyncStatus } from '@/shared/ui/sync-status/sync-status';
 import { Toaster } from '@/shared/ui/toast';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 
-// Streams in on its own so the account query never blocks the shell (Cache Components).
+// Streams in on its own so the account query never blocks the shell.
 async function TopbarSyncStatus() {
   const session = await getSession();
   const accounts = session ? await listAccounts(session.user.id) : [];

@@ -10,11 +10,13 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type DotItemDotProps,
 } from 'recharts';
 
 import { es } from '@/shared/lib/i18n/es';
 import { Button } from '@/shared/ui/button';
 import { cn } from '@/shared/ui/cn';
+import { TableScroll } from '@/shared/ui/table-scroll';
 
 export type ChartSeries = {
   key: string;
@@ -50,7 +52,28 @@ function hasValues(data: ChartDatum[], series: ChartSeries[]) {
   return data.some((row) => series.some((item) => typeof row[item.key] === 'number'));
 }
 
-/** Daily line chart: highlighted series in its color with an area, the rest neutral (Brief §5.1). */
+/** A day with data and no neighbour with data: a line needs two points, so it would not be drawn. */
+export function isIsolatedDay(data: ChartDatum[], index: number, key: string): boolean {
+  const reported = (at: number) => typeof data[at]?.[key] === 'number';
+  return reported(index) && !reported(index - 1) && !reported(index + 1);
+}
+
+/** Two metrics of one network share its color: the one that is not highlighted is dashed. */
+function isDashed(item: ChartSeries, series: ChartSeries[], highlighted: string | null): boolean {
+  return (
+    item.key !== highlighted &&
+    series.some((other) => other.key === highlighted && other.color === item.color)
+  );
+}
+
+function swatch(item: ChartSeries, series: ChartSeries[], highlighted: string | null): string {
+  const { color } = item;
+  return isDashed(item, series, highlighted)
+    ? `linear-gradient(90deg, ${color} 3px, transparent 3px 5px, ${color} 5px)`
+    : color;
+}
+
+/** Daily line chart: every series in its color, the highlighted one thicker and with an area. */
 export function LineChart(props: LineChartProps) {
   const { summary, data, series, highlighted, onHighlight, emptyText } = props;
   const [showTable, setShowTable] = useState(false);
@@ -82,14 +105,14 @@ export function LineChart(props: LineChartProps) {
               aria-pressed={item.key === highlighted}
               onClick={() => onHighlight(item.key)}
               className={cn(
-                'inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-xs leading-4 font-medium text-text-muted hover:bg-surface-2 hover:text-text md:min-h-8',
+                'inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-xs leading-4 font-medium text-text-muted transition-[scale] motion-safe:active:scale-97 hover:bg-surface-2 hover:text-text md:min-h-8',
                 item.key === highlighted && 'bg-surface-2 text-text',
               )}
             >
               <span
                 aria-hidden
                 className="size-2 shrink-0 rounded-xs"
-                style={{ backgroundColor: item.color }}
+                style={{ background: swatch(item, series, highlighted) }}
               />
               {item.label}
             </button>
@@ -105,78 +128,107 @@ export function LineChart(props: LineChartProps) {
           {showTable ? es.chart.hideTable : es.chart.showTable}
         </Button>
       </div>
-      <div id={tableId} hidden={!showTable} className="overflow-x-auto">
+      <TableScroll id={tableId} hidden={!showTable} label={props.title}>
         {showTable ? <ChartTable {...props} /> : null}
-      </div>
+      </TableScroll>
     </div>
   );
 }
 
-function ChartDrawing({ data, xKey, series, highlighted, formatX, formatValue }: LineChartProps) {
-  const muted = series.filter((item) => item.key !== highlighted);
+type Drawn = Pick<LineChartProps, 'title' | 'highlighted'>;
+
+/** Keys of the series to fade in: all of them on a new metric, only the swapped pair on a new highlight. */
+export function seriesToFade(from: Drawn, to: Drawn, keys: string[]): string[] {
+  if (from.title !== to.title) return keys;
+  return keys.filter((key) => key === from.highlighted || key === to.highlighted);
+}
+
+function ChartDrawing(props: LineChartProps) {
+  const { title, data, xKey, series, highlighted, formatX, formatValue } = props;
+  const [drawn, setDrawn] = useState({ title, highlighted, fading: [] as string[] });
+  if (drawn.title !== title || drawn.highlighted !== highlighted) {
+    const keys = series.map((item) => item.key);
+    setDrawn({ title, highlighted, fading: seriesToFade(drawn, props, keys) });
+  }
+  // The title in `key` remounts the lines on a new metric, which restarts the animation.
+  const fadeClass = (key: string) => (drawn.fading.includes(key) ? 'animate-fade-in' : undefined);
+  const isolatedDot = (key: string, color: string) =>
+    function IsolatedDot({ index, cx, cy }: DotItemDotProps) {
+      return isIsolatedDay(data, index, key) ? (
+        <circle className={fadeClass(key)} cx={cx} cy={cy} r={3} fill={color} />
+      ) : null;
+    };
+  const others = series.filter((item) => item.key !== highlighted);
   const main = series.find((item) => item.key === highlighted);
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-        <CartesianGrid vertical={false} stroke="var(--color-border)" />
-        <XAxis
-          dataKey={xKey}
-          tickFormatter={formatX}
-          tick={TICK}
-          axisLine={false}
-          tickLine={false}
-          minTickGap={24}
-        />
-        <YAxis
-          tickFormatter={formatValue}
-          tick={TICK}
-          axisLine={false}
-          tickLine={false}
-          width={48}
-        />
-        <Tooltip
-          cursor={{ stroke: 'var(--color-border)' }}
-          content={({ active, payload, label }) =>
-            active && payload.length > 0 ? (
-              <div className="rounded-control border border-border bg-surface px-2 py-1 text-xs leading-4 text-text shadow-float">
-                <p className="text-text-muted">{formatX(String(label))}</p>
-                {payload.map((entry) => (
-                  <p key={String(entry.dataKey)} className="flex justify-between gap-3">
-                    <span>{series.find((item) => item.key === entry.dataKey)?.label}</span>
-                    <span className="font-mono tabular-nums">
-                      {typeof entry.value === 'number' ? formatValue(entry.value) : '—'}
-                    </span>
-                  </p>
-                ))}
-              </div>
-            ) : null
-          }
-        />
-        {muted.map((item) => (
-          <Line
-            key={item.key}
-            type="monotone"
-            dataKey={item.key}
-            stroke="var(--color-chart-muted)"
-            strokeWidth={1.5}
-            dot={false}
-            isAnimationActive={false}
+    // Dropping the class once it ends keeps the fade from replaying if the chart is redrawn later.
+    <div className="size-full" onAnimationEnd={() => setDrawn({ ...drawn, fading: [] })}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--color-border)" />
+          <XAxis
+            dataKey={xKey}
+            tickFormatter={formatX}
+            tick={TICK}
+            axisLine={false}
+            tickLine={false}
+            minTickGap={24}
           />
-        ))}
-        {main ? (
-          <Area
-            type="monotone"
-            dataKey={main.key}
-            stroke={main.color}
-            strokeWidth={2.5}
-            fill={main.color}
-            fillOpacity={0.08}
-            dot={false}
-            isAnimationActive={false}
+          <YAxis
+            tickFormatter={formatValue}
+            tick={TICK}
+            axisLine={false}
+            tickLine={false}
+            width={48}
           />
-        ) : null}
-      </ComposedChart>
-    </ResponsiveContainer>
+          <Tooltip
+            cursor={{ stroke: 'var(--color-border)' }}
+            content={({ active, payload, label }) =>
+              active && payload.length > 0 ? (
+                <div className="rounded-control border border-border bg-surface px-2 py-1 text-xs leading-4 text-text shadow-float">
+                  <p className="text-text-muted">{formatX(String(label))}</p>
+                  {payload.map((entry) => (
+                    <p key={String(entry.dataKey)} className="flex justify-between gap-3">
+                      <span>{series.find((item) => item.key === entry.dataKey)?.label}</span>
+                      <span className="font-mono tabular-nums">
+                        {typeof entry.value === 'number' ? formatValue(entry.value) : '—'}
+                      </span>
+                    </p>
+                  ))}
+                </div>
+              ) : null
+            }
+          />
+          {others.map((item) => (
+            <Line
+              key={`${title}-${item.key}`}
+              className={fadeClass(item.key)}
+              type="monotone"
+              dataKey={item.key}
+              stroke={item.color}
+              strokeWidth={1.5}
+              strokeDasharray={isDashed(item, series, highlighted) ? '4 4' : undefined}
+              dot={isolatedDot(item.key, item.color)}
+              isAnimationActive={false}
+            />
+          ))}
+          {main ? (
+            <Area
+              key={`${title}-${main.key}`}
+              className={fadeClass(main.key)}
+              type="monotone"
+              dataKey={main.key}
+              stroke={main.color}
+              strokeWidth={2.5}
+              fill={main.color}
+              fillOpacity={0.08}
+              dot={isolatedDot(main.key, main.color)}
+              isAnimationActive={false}
+            />
+          ) : null}
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 

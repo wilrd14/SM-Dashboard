@@ -29,7 +29,9 @@ export async function resolveSession(
 
 /** Returns the signed-in owner, or null when the request did not pass Cloudflare Access. */
 export async function getSession(): Promise<AuthSession | null> {
-  return resolveSession(await headers(), resolveAuthConfig(getEnv()));
+  const requestHeaders = await headers();
+  const config = resolveAuthConfig(getEnv());
+  return resolveSession(requestHeaders, config);
 }
 
 /**

@@ -1,5 +1,6 @@
-import { PLATFORMS } from '@/modules/metrics/schemas';
+import { ESTIMATED_IMPRESSIONS, PLATFORMS } from '@/modules/metrics/schemas';
 import type { DashboardSeriesDay } from '@/modules/metrics/types';
+import { es } from '@/shared/lib/i18n/es';
 import type { Platform } from '@/shared/ui/platform-icon';
 
 type MetricValues = DashboardSeriesDay['total'];
@@ -7,6 +8,14 @@ type MetricValues = DashboardSeriesDay['total'];
 /** The four KPIs with a daily series; they pick the chart metric. */
 export const CHART_METRICS = ['followers', 'impressions', 'reach', 'engagements'] as const;
 export type ChartMetric = (typeof CHART_METRICS)[number];
+
+/** Name of a network in the chart, which says when its figures for the metric are estimated. */
+export function networkLabel(platform: Platform, metric: ChartMetric): string {
+  const name = es.platforms[platform];
+  return metric === 'impressions' && ESTIMATED_IMPRESSIONS.includes(platform)
+    ? es.metrics.estimated(name)
+    : name;
+}
 
 export type ChartRow = { date: string } & Partial<Record<Platform, number | null>>;
 
@@ -25,9 +34,10 @@ export function toChartRows(
   });
 }
 
-/** Networks that appear in the series, in the canonical order. */
-export function chartPlatforms(series: DashboardSeriesDay[]): Platform[] {
-  const present = new Set(series.flatMap((day) => day.platforms.map((item) => item.platform)));
+/** Networks with data in the chosen metric, in the canonical order. */
+export function chartPlatforms(series: DashboardSeriesDay[], metric: ChartMetric): Platform[] {
+  const reported = series.flatMap((day) => day.platforms.filter((item) => item[metric] !== null));
+  const present = new Set(reported.map((item) => item.platform));
   return PLATFORMS.filter((platform) => present.has(platform));
 }
 
@@ -52,6 +62,15 @@ export function defaultHighlight(
     if (total > bestTotal) [best, bestTotal] = [platform, total];
   }
   return best;
+}
+
+/** The network the user chose while it is charted; otherwise the default one. */
+export function activeHighlight(
+  chosen: Platform | null,
+  accounts: { platform: Platform; followers: number | null }[],
+  platforms: Platform[],
+): Platform | null {
+  return chosen && platforms.includes(chosen) ? chosen : defaultHighlight(accounts, platforms);
 }
 
 const FLAT_THRESHOLD = 0.05;

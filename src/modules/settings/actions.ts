@@ -23,6 +23,7 @@ export async function updatePreferencesAction(
       httpOnly: false,
       sameSite: 'lax',
       path: '/',
+      maxAge: 60 * 60 * 24 * 365,
     });
   }
   return result;

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 
@@ -12,6 +13,9 @@ import { getAccountDetail } from '@/modules/metrics/service';
 import { es } from '@/shared/lib/i18n/es';
 
 import { AccountDetailSkeleton } from './loading';
+
+// Without the name of the account, the title cannot reveal one that belongs to somebody else.
+export const metadata: Metadata = { title: es.pages.accountDetail.title };
 
 type AccountDetailPageProps = {
   params: Promise<{ id: string }>;

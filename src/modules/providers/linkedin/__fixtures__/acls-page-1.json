@@ -1,0 +1,45 @@
+{
+  "paging": {
+    "start": 0,
+    "count": 10,
+    "links": [
+      {
+        "type": "application/json",
+        "rel": "next",
+        "href": "/rest/organizationAcls?count=10&q=roleAssignee&role=ADMINISTRATOR&start=10&state=APPROVED"
+      }
+    ]
+  },
+  "elements": [
+    {
+      "role": "ADMINISTRATOR",
+      "organization": "urn:li:organization:1001",
+      "roleAssignee": "urn:li:person:fixture",
+      "state": "APPROVED"
+    },
+    {
+      "role": "ANALYST",
+      "organization": "urn:li:organization:1003",
+      "roleAssignee": "urn:li:person:fixture",
+      "state": "APPROVED"
+    },
+    {
+      "role": "ADMINISTRATOR",
+      "organization": "urn:li:organization:1004",
+      "roleAssignee": "urn:li:person:fixture",
+      "state": "REVOKED"
+    },
+    {
+      "role": "ADMINISTRATOR",
+      "organizationTarget": "urn:li:organizationBrand:1002",
+      "roleAssignee": "urn:li:person:fixture",
+      "state": "APPROVED"
+    },
+    {
+      "role": "ADMINISTRATOR",
+      "organization": "urn:li:organization:1001",
+      "roleAssignee": "urn:li:person:fixture",
+      "state": "APPROVED"
+    }
+  ]
+}

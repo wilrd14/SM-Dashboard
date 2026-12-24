@@ -1,9 +1,21 @@
 import { getEnv } from '@/shared/config/env';
 
+import { linkedinProvider } from './linkedin';
+import { facebookProvider, instagramProvider } from './meta';
 import { mockProvider } from './mock';
+import { tiktokProvider } from './tiktok';
 import type { Platform, SocialProvider } from './types';
+import { xProvider } from './x';
+import { youtubeProvider } from './youtube';
 
-const providers = new Map<Platform, SocialProvider>();
+const providers = new Map<Platform, SocialProvider>([
+  ['youtube', youtubeProvider],
+  ['instagram', instagramProvider],
+  ['facebook', facebookProvider],
+  ['linkedin', linkedinProvider],
+  ['tiktok', tiktokProvider],
+  ['x', xProvider],
+]);
 
 function registerMock(): void {
   if (getEnv().ENABLE_MOCK_PROVIDER === 'true') {

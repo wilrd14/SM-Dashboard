@@ -1,22 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { formatRelative, SyncStatus, summarizeSync } from '@/shared/ui/sync-status/sync-status';
+import { SyncStatus, summarizeSync } from '@/shared/ui/sync-status/sync-status';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 
 const NOW = new Date('2026-12-20T12:00:00Z');
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
-
-describe('formatRelative', () => {
-  it.each([
-    [0, 'hace un momento'],
-    [12, 'hace 12 min'],
-    [150, 'hace 2 h'],
-    [60 * 24 * 3, 'hace 3 d'],
-  ])('%d minutes ago → %s', (minutes, expected) => {
-    expect(formatRelative(minutesAgo(minutes), NOW)).toBe(expected);
-  });
-});
 
 describe('summarizeSync', () => {
   it('is ok when every account is active', () => {

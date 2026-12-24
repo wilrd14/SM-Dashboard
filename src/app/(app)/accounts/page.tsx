@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import { AccountsList } from '@/modules/accounts/components/accounts-list';
@@ -10,6 +11,8 @@ import { listProviders } from '@/modules/providers/registry';
 import { es } from '@/shared/lib/i18n/es';
 
 import AccountsLoading from './loading';
+
+export const metadata: Metadata = { title: es.pages.accounts.title };
 
 type AccountsPageProps = {
   searchParams: Promise<{ connected?: string; error?: string }>;

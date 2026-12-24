@@ -7,11 +7,11 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import { markAllReadAction } from '@/modules/notifications/actions';
+import { formatRelativeTime } from '@/shared/lib/dates';
 import { es } from '@/shared/lib/i18n/es';
 import { Button } from '@/shared/ui/button';
 import { cn } from '@/shared/ui/cn';
 import { DialogOverlay } from '@/shared/ui/dialog';
-import { formatRelative } from '@/shared/ui/sync-status/sync-status';
 import { toast } from '@/shared/ui/toast';
 
 export type NotificationView = {
@@ -61,7 +61,7 @@ export function NotificationList({ notifications, now, onNavigate }: ListProps) 
                 <span className="font-medium text-text">{es.notifications.types[item.type]}</span>
                 {item.read ? null : <span>{es.notifications.unread}</span>}
                 <time dateTime={item.createdAt.toISOString()}>
-                  {formatRelative(item.createdAt, now)}
+                  {formatRelativeTime(item.createdAt, now)}
                 </time>
               </span>
               <span className="text-sm leading-5 text-text">{item.message}</span>
@@ -105,7 +105,7 @@ export function NotificationBell({ notifications, unread, now }: BellProps) {
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger
         aria-label={es.notifications.open(count)}
-        className="relative inline-flex size-11 items-center justify-center rounded-control text-text hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:size-9"
+        className="relative inline-flex size-11 items-center justify-center rounded-control text-text transition-[scale] motion-safe:active:scale-97 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:size-9"
       >
         <Bell aria-hidden className="size-4.5" strokeWidth={1.5} />
         {count > 0 ? (
@@ -119,10 +119,15 @@ export function NotificationBell({ notifications, unread, now }: BellProps) {
         ) : null}
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
-        <DialogOverlay />
+        {/* Radix keeps both mounted until the exit animation ends; `inert` retires them at once. */}
+        <DialogOverlay
+          inert={!open}
+          className="animate-fade-in data-[state=closed]:animate-fade-out"
+        />
         <DialogPrimitive.Content
+          inert={!open}
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-border bg-surface text-text shadow-float"
+          className="fixed inset-y-0 right-0 z-50 flex animate-panel-in data-[state=closed]:animate-panel-out w-full max-w-sm flex-col border-l border-border bg-surface text-text shadow-float"
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <DialogPrimitive.Title className="text-lg leading-7 font-medium">
@@ -130,7 +135,7 @@ export function NotificationBell({ notifications, unread, now }: BellProps) {
             </DialogPrimitive.Title>
             <DialogPrimitive.Close
               aria-label={es.actions.close}
-              className="inline-flex size-11 items-center justify-center rounded-control text-text-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:size-8"
+              className="inline-flex size-11 items-center justify-center rounded-control text-text-muted transition-[scale] motion-safe:active:scale-97 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:size-8"
             >
               <X aria-hidden className="size-4" strokeWidth={1.5} />
             </DialogPrimitive.Close>

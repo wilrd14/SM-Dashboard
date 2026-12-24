@@ -50,7 +50,13 @@ export type FormattedChange = { direction: ChangeDirection; text: string };
 /** Signed change for a KPI; null when the service had nothing to compare against. */
 export function formatChange(change: number | null): FormattedChange | null {
   if (change === null) return null;
-  const direction: ChangeDirection = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
+  // The sign Intl prints follows the rounded value, so "0 %" is never up or down.
+  const signs = signedPercent.formatToParts(change).map((part) => part.type);
+  const direction: ChangeDirection = signs.includes('plusSign')
+    ? 'up'
+    : signs.includes('minusSign')
+      ? 'down'
+      : 'flat';
   return { direction, text: signedPercent.format(change).replace(/[\u00a0\u202f]/g, ' ') };
 }
 

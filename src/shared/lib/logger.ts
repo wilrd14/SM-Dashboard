@@ -10,8 +10,13 @@ export type LogFields = {
 
 const SENSITIVE_KEY = /token|password|cookie|authorization/i;
 const REDACTED = '[REDACTED]';
+// Drizzle appends the bound values (captions, tokens) to the message of a failed query.
+const QUERY_PARAMS = /^(Failed query: [\s\S]*?\nparams: )[\s\S]*$/;
 
 function redact(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return value.replace(QUERY_PARAMS, `$1${REDACTED}`);
+  }
   if (Array.isArray(value)) {
     return value.map((item) => redact(item));
   }
@@ -31,7 +36,22 @@ function write(level: LogLevel, msg: string, fields: LogFields = {}): void {
   process.stdout.write(`${line}\n`);
 }
 
-/** JSON logger that redacts token, password, cookie and authorization values. */
+/**
+ * Describes an unexpected error by the name and code (SQLSTATE, `ECONNRESET`…) of its root cause.
+ * Never includes the message, which can quote query parameters or a response body.
+ */
+export function errorReason(error: unknown): string {
+  let root = error;
+  while (root instanceof Error && root.cause instanceof Error) {
+    root = root.cause;
+  }
+  if (!(root instanceof Error)) {
+    return 'Unknown error';
+  }
+  return 'code' in root ? `${root.name} ${String(root.code)}` : root.name;
+}
+
+/** JSON logger that redacts token, password, cookie and authorization values, and query parameters. */
 export const logger = {
   error(msg: string, fields?: LogFields): void {
     write('error', msg, fields);

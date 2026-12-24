@@ -33,8 +33,8 @@ export const oauthStatePayloadSchema = z.object({
   exp: z.number().int(),
 });
 
-/** What a network returned after the code exchange. Validated before it is saved. */
-export const exchangeResultSchema = z.object({
+/** An account a network returned after the code exchange. Validated before it is saved. */
+export const authorizedAccountSchema = z.object({
   tokens: z.object({
     accessToken: z.string().min(1),
     refreshToken: z.string().min(1).optional(),

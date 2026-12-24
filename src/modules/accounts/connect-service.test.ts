@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mockProvider } from '@/modules/providers/mock';
-import type { SocialProvider } from '@/modules/providers/types';
+import { NoAccountsError } from '@/modules/providers/errors';
+import {
+  ProviderError,
+  type AuthorizedAccount,
+  type SocialProvider,
+} from '@/modules/providers/types';
 
 import type { SocialAccountView } from './types';
 
@@ -20,7 +25,8 @@ vi.mock('@/modules/providers/registry', () => ({ getProvider: () => registry.pro
 
 // Set before the dynamic import: modules read the environment when they load.
 process.env.DATABASE_URL ??= 'postgresql://sm_dashboard:sm_dashboard@localhost:5432/sm_dashboard';
-process.env.APP_URL ??= 'http://localhost:3000';
+// Fixed, because the tests compare whole URLs.
+process.env.APP_URL = 'http://localhost:3000';
 process.env.TOKEN_ENCRYPTION_KEY ??= 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 process.env.CRON_SECRET ??= 'replace-with-a-long-random-string';
 
@@ -29,6 +35,23 @@ const { accountsUrl, completeConnect, redirectUriFor, startConnect } =
 
 const ACCOUNT_ID = '8a1f2f4e-1d3c-4b5a-9e6f-7a8b9c0d1e2f';
 const exchangeCode = vi.fn<SocialProvider['exchangeCode']>();
+
+const INVALID: AuthorizedAccount = {
+  tokens: { accessToken: 'a', scopes: [] },
+  profile: { externalId: '', handle: 'h', displayName: 'd', profileUrl: 'not-a-url' },
+};
+
+function page(name: string): AuthorizedAccount {
+  return {
+    tokens: { accessToken: `token-${name}`, scopes: [] },
+    profile: {
+      externalId: `mock-${name}`,
+      handle: name,
+      displayName: name,
+      profileUrl: `https://example.com/mock/${name}`,
+    },
+  };
+}
 
 function account(overrides: Partial<SocialAccountView> = {}): SocialAccountView {
   return {
@@ -172,15 +195,63 @@ describe('completeConnect', () => {
       error: 'oauth_failed',
     });
 
-    exchangeCode.mockResolvedValueOnce({
-      tokens: { accessToken: 'a', scopes: [] },
-      profile: { externalId: '', handle: 'h', displayName: 'd', profileUrl: 'not-a-url' },
-    });
+    exchangeCode.mockResolvedValueOnce([INVALID]);
     expect(await completeConnect({ userId: 'user-1', platform: 'mock', ...flow })).toEqual({
       ok: false,
       error: 'oauth_failed',
     });
     expect(repo.upsertConnectedAccount).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['provider_temporary', new ProviderError('temporary', 'private text')],
+    ['provider_temporary', new ProviderError('rate_limited', 'private text')],
+    ['provider_rejected', new ProviderError('auth', 'private text')],
+    ['provider_rejected', new ProviderError('permanent', 'private text')],
+    ['no_accounts', new NoAccountsError('private text')],
+  ])('answers %s when the exchange fails with %o', async (code, error) => {
+    const flow = await started();
+    exchangeCode.mockRejectedValueOnce(error);
+    expect(await completeConnect({ userId: 'user-1', platform: 'mock', ...flow })).toEqual({
+      ok: false,
+      error: code,
+    });
+    expect(repo.upsertConnectedAccount).not.toHaveBeenCalled();
+  });
+
+  it('answers no_accounts when the network returns none', async () => {
+    const flow = await started();
+    exchangeCode.mockResolvedValueOnce([]);
+    expect(await completeConnect({ userId: 'user-1', platform: 'mock', ...flow })).toEqual({
+      ok: false,
+      error: 'no_accounts',
+    });
+    expect(sync.syncAccount).not.toHaveBeenCalled();
+  });
+
+  it('answers oauth_failed when no account is saved', async () => {
+    const flow = await started();
+    const failed = { ok: false, error: 'oauth_failed' };
+    repo.upsertConnectedAccount.mockRejectedValueOnce(new Error('database down'));
+    expect(await completeConnect({ userId: 'user-1', platform: 'mock', ...flow })).toEqual(failed);
+    expect(sync.syncAccount).not.toHaveBeenCalled();
+  });
+
+  it('connects the rest when one account is invalid, is not saved or fails to sync', async () => {
+    exchangeCode.mockResolvedValueOnce([INVALID, page('unsaved'), page('unsynced'), page('fine')]);
+    repo.upsertConnectedAccount
+      .mockRejectedValueOnce(new Error('database down'))
+      .mockResolvedValueOnce('unsynced-id')
+      .mockResolvedValueOnce('fine-id');
+    sync.syncAccount.mockRejectedValueOnce(new Error('sync crashed'));
+    const flow = await started();
+    const result = await completeConnect({ userId: 'user-1', platform: 'mock', ...flow });
+
+    expect(result).toEqual({ ok: true, data: { accountId: 'unsynced-id' } });
+    expect(sync.syncAccount.mock.calls).toEqual([
+      ['unsynced-id', 'connect'],
+      ['fine-id', 'connect'],
+    ]);
   });
 
   it('reconnects the same account', async () => {

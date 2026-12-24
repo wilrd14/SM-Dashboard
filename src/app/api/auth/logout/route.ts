@@ -1,4 +1,4 @@
-import { connection, NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 
 import { resolveAuthConfig } from '@/modules/auth/config';
 import { getEnv } from '@/shared/config/env';
@@ -9,8 +9,6 @@ import { getEnv } from '@/shared/config/env';
  * Docs: https://developers.cloudflare.com/cloudflare-one/identity/users/session-management/
  */
 export async function GET(request: NextRequest) {
-  // Read the auth mode per request, never at build time.
-  await connection();
   const target =
     resolveAuthConfig(getEnv()).mode === 'local' ? '/dashboard' : '/cdn-cgi/access/logout';
   return NextResponse.redirect(new URL(target, request.url));

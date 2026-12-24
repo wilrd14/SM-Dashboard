@@ -3,11 +3,13 @@
 import { ArrowUpRight, MoreHorizontal, RefreshCw, Trash2, Unplug } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { SocialAccountView } from '@/modules/accounts/types';
+import { formatRelativeTime } from '@/shared/lib/dates';
 import { es } from '@/shared/lib/i18n/es';
 import { Button } from '@/shared/ui/button';
+import { cn } from '@/shared/ui/cn';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import {
   DropdownMenu,
@@ -17,13 +19,13 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { PlatformIcon } from '@/shared/ui/platform-icon';
+import { RemoteImage } from '@/shared/ui/remote-image';
 import { StatusBadge } from '@/shared/ui/status-badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 import { handleDisconnectAccount, handleSyncAccount } from './account-handlers';
 import {
   formatAbsoluteDate,
-  formatRelativeTime,
   getAccountInitials,
   manualSyncCooldownMinutes,
   mapAccountStatus,
@@ -36,29 +38,20 @@ type AccountCardProps = {
 };
 
 function AccountAvatar({ name, avatarUrl }: { name: string; avatarUrl: string | null }) {
-  const [failed, setFailed] = useState(false);
-
-  if (avatarUrl && !failed) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- Remote social avatars come from arbitrary network CDNs.
-      <img
-        src={avatarUrl}
-        alt={name}
-        width={40}
-        height={40}
-        onError={() => setFailed(true)}
-        className="size-10 shrink-0 rounded-avatar border border-border object-cover"
-      />
-    );
-  }
-
   return (
-    <span
-      aria-hidden
-      className="flex size-10 shrink-0 items-center justify-center rounded-avatar border border-border bg-surface-2 text-xs font-medium text-text-muted"
-    >
-      {getAccountInitials(name)}
-    </span>
+    <RemoteImage
+      src={avatarUrl}
+      alt={name}
+      className="size-10 shrink-0 rounded-avatar border border-border object-cover"
+      fallback={
+        <span
+          aria-hidden
+          className="flex size-10 shrink-0 items-center justify-center rounded-avatar border border-border bg-surface-2 text-xs font-medium text-text-muted"
+        >
+          {getAccountInitials(name)}
+        </span>
+      }
+    />
   );
 }
 
@@ -68,7 +61,13 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const removedRef = useRef(false);
   const [nowMs, setNowMs] = useState(() => new Date(nowIso).getTime());
+
+  const status = mapAccountStatus(account.status, isSyncing);
+  const [shown, setShown] = useState({ status, changed: false });
+  if (shown.status !== status) setShown({ status, changed: true });
 
   const now = new Date(nowMs);
   const cooldownMinutes = manualSyncCooldownMinutes(account.lastManualSyncAt, now);
@@ -102,6 +101,7 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
     setIsDisconnecting(true);
     try {
       const removed = await handleDisconnectAccount(account.id, () => {
+        removedRef.current = true;
         setConfirmOpen(false);
         router.refresh();
       });
@@ -138,13 +138,13 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
           <div className="min-w-0">
             <Link
               href={detailHref}
-              className="block truncate text-sm font-medium leading-5 text-text hover:text-primary focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="touch-area block break-words text-sm font-medium leading-5 text-text hover:text-primary focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               {account.displayName}
             </Link>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-4 text-text-muted">
+            <div className="mt-0.5 flex min-w-0 items-start gap-1.5 text-xs leading-4 text-text-muted">
               <PlatformIcon platform={account.platform} className="shrink-0" />
-              <span className="truncate">@{account.handle}</span>
+              <span className="min-w-0 break-words">@{account.handle}</span>
             </div>
           </div>
         </div>
@@ -152,6 +152,7 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
+              ref={menuButtonRef}
               type="button"
               variant="ghost"
               size="sm"
@@ -187,7 +188,13 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <StatusBadge status={mapAccountStatus(account.status, isSyncing)} />
+        <span
+          key={status}
+          className={cn('inline-flex', shown.changed && 'animate-fade-in')}
+          onAnimationEnd={() => setShown({ status, changed: false })}
+        >
+          <StatusBadge status={status} />
+        </span>
         {absoluteSyncLabel ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -244,6 +251,10 @@ export function AccountCard({ account, timeZone, nowIso }: AccountCardProps) {
         onConfirm={() => {
           void onConfirmDisconnect();
         }}
+        // The menu button is about to go away with the card of a disconnected account.
+        returnFocusTo={() =>
+          removedRef.current ? document.getElementById('main-content') : menuButtonRef.current
+        }
       />
     </article>
   );

@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "id": "media-1",
+      "caption": "Fixture caption",
+      "timestamp": "2026-03-19T12:00:00+0000",
+      "media_type": "IMAGE",
+      "media_url": "https://example.com/image.jpg",
+      "permalink": "https://instagram.com/p/fixture/",
+      "like_count": 5,
+      "comments_count": 2
+    }
+  ]
+}

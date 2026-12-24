@@ -28,14 +28,12 @@ const CONNECT_ERROR_CODES: readonly ConnectErrorCode[] = [
   'not_configured',
   'oauth_denied',
   'oauth_failed',
+  'provider_temporary',
+  'provider_rejected',
+  'no_accounts',
   'account_mismatch',
   'not_found',
 ];
-
-const RELATIVE_FORMATTER = new Intl.RelativeTimeFormat('es-ES', {
-  numeric: 'always',
-  style: 'short',
-});
 
 /** Maps a stored account status (and active sync state) to the StatusBadge variant. */
 export function mapAccountStatus(status: SocialAccountStatus, isSyncing = false): AccountStatus {
@@ -46,24 +44,6 @@ export function mapAccountStatus(status: SocialAccountStatus, isSyncing = false)
     return 'needs_reconnect';
   }
   return status;
-}
-
-/** Formats a past timestamp as short relative Spanish text (e.g. "hace 2 h"). */
-export function formatRelativeTime(date: Date, now: Date): string {
-  const diffMs = now.getTime() - date.getTime();
-  if (diffMs < 60_000) {
-    return es.accounts.relativeTime.justNow;
-  }
-  const minutes = Math.floor(diffMs / 60_000);
-  if (minutes < 60) {
-    return RELATIVE_FORMATTER.format(-minutes, 'minute');
-  }
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    return RELATIVE_FORMATTER.format(-hours, 'hour');
-  }
-  const days = Math.floor(hours / 24);
-  return RELATIVE_FORMATTER.format(-days, 'day');
 }
 
 /** Formats an absolute timestamp in es-ES with the user's IANA timezone (Brief §10). */

@@ -2,10 +2,10 @@
 
 import { MoreHorizontal } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 
 import { es } from '@/shared/lib/i18n/es';
 import { BOTTOM_BAR_ITEMS, isActivePath } from '@/shared/ui/app-shell/nav-items';
+import { useNavPathname } from '@/shared/ui/app-shell/nav-pathname';
 import { cn } from '@/shared/ui/cn';
 import {
   DropdownMenu,
@@ -15,7 +15,7 @@ import {
 } from '@/shared/ui/dropdown-menu';
 
 export function BottomBar() {
-  const pathname = usePathname();
+  const pathname = useNavPathname();
   const moreActive = isActivePath(pathname, '/settings');
 
   return (

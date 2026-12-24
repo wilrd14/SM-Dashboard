@@ -1,4 +1,4 @@
-import { connection, NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 
 import { accountsUrl, startConnect } from '@/modules/accounts/connect-service';
 import { OAUTH_STATE_COOKIE, oauthStateCookieOptions } from '@/modules/accounts/oauth-state';
@@ -14,7 +14,6 @@ type RouteParams = { params: Promise<{ platform: string }> };
  * and the PKCE verifier in the `oauth_state` cookie and redirects to the network.
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
-  await connection();
   const session = await requireUser({ mode: 'action' });
   if (!session.ok) {
     return NextResponse.json(

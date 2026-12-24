@@ -7,7 +7,6 @@ import {
   buildPlatformOptions,
   connectErrorMessage,
   formatAbsoluteDate,
-  formatRelativeTime,
   getAccountInitials,
   manualSyncCooldownMinutes,
   mapAccountStatus,
@@ -27,20 +26,6 @@ describe('mapAccountStatus', () => {
     expect(mapAccountStatus('active', true)).toBe('syncing');
     expect(mapAccountStatus('error', true)).toBe('syncing');
     expect(mapAccountStatus('needs_reauth', true)).toBe('syncing');
-  });
-});
-
-describe('formatRelativeTime', () => {
-  it('formats dates less than a minute ago as just now', () => {
-    expect(formatRelativeTime(new Date(NOW.getTime() - 15_000), NOW)).toBe(
-      es.accounts.relativeTime.justNow,
-    );
-  });
-
-  it('formats minutes, hours and days ago in Spanish', () => {
-    expect(formatRelativeTime(new Date(NOW.getTime() - 12 * 60_000), NOW)).toMatch(/12\s*min/i);
-    expect(formatRelativeTime(new Date(NOW.getTime() - 2 * 3_600_000), NOW)).toMatch(/2\s*h/i);
-    expect(formatRelativeTime(new Date(NOW.getTime() - 3 * 86_400_000), NOW)).toMatch(/3\s*d/i);
   });
 });
 
@@ -87,6 +72,9 @@ describe('connectErrorMessage', () => {
     'not_configured',
     'oauth_denied',
     'oauth_failed',
+    'provider_temporary',
+    'provider_rejected',
+    'no_accounts',
     'account_mismatch',
     'not_found',
   ] as const)('returns the Spanish message for %s', (code) => {

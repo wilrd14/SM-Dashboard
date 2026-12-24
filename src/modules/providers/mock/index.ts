@@ -1,6 +1,13 @@
 import { getEnv } from '@/shared/config/env';
 
-import { ProviderError, type DailyAccountMetrics, type ExternalPostData, type ExternalProfile, type SocialProvider, type TokenSet } from '../types';
+import {
+  ProviderError,
+  type DailyAccountMetrics,
+  type ExternalPostData,
+  type ExternalProfile,
+  type SocialProvider,
+  type TokenSet,
+} from '../types';
 
 const MEDIA_TYPES = ['text', 'image', 'video', 'carousel'] as const;
 
@@ -82,14 +89,16 @@ export const mockProvider: SocialProvider = {
   },
   async exchangeCode({ code }) {
     const profile = profileFromCode(code);
-    return {
-      profile,
-      tokens: {
-        accessToken: `mock-access-${profile.handle}`,
-        refreshToken: `mock-refresh-${profile.handle}`,
-        scopes: ['profile.read', 'metrics.read'],
+    return [
+      {
+        profile,
+        tokens: {
+          accessToken: `mock-access-${profile.handle}`,
+          refreshToken: `mock-refresh-${profile.handle}`,
+          scopes: ['profile.read', 'metrics.read'],
+        },
       },
-    };
+    ];
   },
   async refreshTokens(tokens) {
     return {

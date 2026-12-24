@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/fixtures';
 
 // The e2e server runs with AUTH_MODE=local (see playwright.config.ts), so no Access token is needed.
 

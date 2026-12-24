@@ -1,0 +1,6 @@
+{
+  "data": [
+    { "name": "views", "period": "day", "total_value": { "value": 310 } },
+    { "name": "total_interactions", "period": "day", "total_value": { "value": 25 } }
+  ]
+}

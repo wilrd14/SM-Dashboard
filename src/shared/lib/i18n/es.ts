@@ -13,7 +13,7 @@ export const es = {
   },
   topbar: {
     notifications: 'Notificaciones',
-    userMenu: 'Menú de usuario',
+    userMenu: 'SM, menú de usuario',
     openSettings: 'Ajustes',
     signOut: 'Cerrar sesión',
   },
@@ -63,7 +63,8 @@ export const es = {
     },
     impressions: {
       label: 'Impresiones',
-      definition: 'Veces que se mostró tu contenido, contando las repeticiones.',
+      definition:
+        'Veces que se mostró tu contenido, contando las repeticiones. En YouTube son las visualizaciones. En TikTok y X son una estimación: lo que crecen las visualizaciones entre sincronizaciones.',
     },
     reach: { label: 'Alcance', definition: 'Personas distintas que vieron tu contenido.' },
     engagements: {
@@ -74,6 +75,8 @@ export const es = {
       label: 'Tasa de interacción',
       definition: 'Interacciones entre alcance (o entre impresiones si la red no da alcance).',
     },
+    estimated: (platform: string) => `${platform} (estimado)`,
+    estimatedImpressions: 'Impresiones (estimadas)',
     unavailable: 'No disponible',
     whatIs: (label: string) => `Qué es ${label}`,
     up: 'Sube',
@@ -95,6 +98,9 @@ export const es = {
     allOk: 'Todas las cuentas están al día.',
     affected: 'Cuentas con avisos:',
     justNow: 'hace un momento',
+  },
+  toasts: {
+    region: 'Avisos',
   },
   actions: {
     cancel: 'Cancelar',
@@ -143,7 +149,8 @@ export const es = {
       disconnectError: 'No se pudo desconectar la cuenta. Inténtalo de nuevo.',
       syncSuccess: 'Sincronización completada.',
       syncErrors: {
-        RATE_LIMITED: 'Ya se sincronizó hace poco. Podrás volver a intentarlo en unos minutos.',
+        RATE_LIMITED:
+          'La cuenta se está sincronizando o ya se sincronizó hace poco. Vuelve a intentarlo en unos minutos.',
         NOT_FOUND: 'No encontramos esta cuenta. Recarga la página e inténtalo de nuevo.',
         VALIDATION: 'No pudimos validar la solicitud de sincronización.',
         UNAUTHORIZED:
@@ -160,12 +167,15 @@ export const es = {
         not_configured: 'Esta red aún no está configurada en este entorno.',
         oauth_denied: 'Cancelaste la conexión en la red social.',
         oauth_failed: 'No se pudo completar la conexión con la red. Inténtalo de nuevo.',
+        provider_temporary:
+          'La red tuvo un fallo temporal o llegó a su límite de uso. Prueba más tarde.',
+        provider_rejected:
+          'La red rechazó la conexión. Acepta todos los permisos al conectar o revisa la configuración de la app en la red.',
+        no_accounts:
+          'La red no autorizó ninguna cuenta. Comprueba que elegiste una; si es de Instagram, debe ser profesional y estar vinculada a una página de Facebook.',
         account_mismatch: 'Autorizaste una cuenta distinta a la que querías reconectar.',
         not_found: 'No encontramos la cuenta que querías reconectar.',
       },
-    },
-    relativeTime: {
-      justNow: 'hace un momento',
     },
   },
   pages: {
@@ -220,8 +230,14 @@ export const es = {
       engagementsChart: 'Interacciones por día',
       followersSummary: (period: string, latest: string, trend: string) =>
         `Seguidores por día, ${period}. Último valor: ${latest}. Tendencia: ${trend}.`,
-      reachSummary: (period: string, impressions: string, reach: string, trend: string) =>
-        `Impresiones y alcance por día, ${period}. Impresiones: ${impressions}. Alcance: ${reach}. Tendencia de impresiones: ${trend}.`,
+      reachSummary: (
+        period: string,
+        label: string,
+        impressions: string,
+        reach: string,
+        trend: string,
+      ) =>
+        `Impresiones y alcance por día, ${period}. ${label}: ${impressions}. Alcance: ${reach}. Tendencia de impresiones: ${trend}.`,
       engagementsSummary: (period: string, total: string, trend: string) =>
         `Interacciones por día, ${period}. Total: ${total}. Tendencia: ${trend}.`,
       topPosts: 'Mejores publicaciones',
@@ -245,6 +261,10 @@ export const es = {
       filteredEmptyDescription:
         'Prueba con otros filtros o quítalos para ver todas las publicaciones.',
       clearFilters: 'Quitar filtros',
+      pageMissing: 'Esta página no existe.',
+      pageMissingDescription: (total: number) =>
+        total === 1 ? 'La lista solo tiene 1 página.' : `La lista solo tiene ${total} páginas.`,
+      lastPage: 'Ir a la última página',
       filterPlatform: 'Red',
       allPlatforms: 'Todas las redes',
       filterAccount: 'Cuenta',
@@ -283,6 +303,12 @@ export const es = {
       saved: 'Preferencias guardadas.',
       saveError: 'No pudimos guardar el cambio. Inténtalo de nuevo.',
       loadError: 'No pudimos cargar tus ajustes.',
+    },
+    notFound: {
+      title: 'Página no encontrada',
+      heading: 'Esta dirección no existe',
+      description: 'Comprueba la dirección o vuelve al dashboard.',
+      action: 'Ir al dashboard',
     },
   },
 } as const;

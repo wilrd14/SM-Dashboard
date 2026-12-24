@@ -55,13 +55,13 @@ describe('mock provider', () => {
   });
 
   it('exchanges a code for tokens and a profile', async () => {
-    const result = await mockProvider.exchangeCode({
+    const [result] = await mockProvider.exchangeCode({
       code: 'mock-demo',
       redirectUri: 'http://localhost:3000/api/connect/mock/callback',
       codeVerifier: 'verifier',
     });
-    expect(result.profile.handle).toBe('demo');
-    expect(result.tokens.accessToken).toContain('mock-access');
+    expect(result?.profile.handle).toBe('demo');
+    expect(result?.tokens.accessToken).toContain('mock-access');
   });
 });
 
@@ -86,6 +86,6 @@ describe('provider registry', () => {
   it('includes mock when ENABLE_MOCK_PROVIDER is true', () => {
     expect(getProvider('mock')?.platform).toBe('mock');
     expect(listProviders().some((provider) => provider.platform === 'mock')).toBe(true);
-    expect(getProvider('instagram')).toBeUndefined();
+    expect(getProvider('x')?.platform).toBe('x');
   });
 });
